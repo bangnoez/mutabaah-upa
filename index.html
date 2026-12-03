@@ -1,0 +1,1196 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Mutaba'ah Yaumiyah - Laporan Pengajian</title>
+    <!-- Tailwind CSS untuk Desain Responsif & Modern -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Chart.js untuk Grafik Pemantauan Bulanan -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <!-- Font Inter & Amiri (untuk sentuhan Islami) -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Amiri:wght@700&display=swap" rel="stylesheet">
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        body { font-family: 'Inter', sans-serif; }
+        .font-arabic { font-family: 'Amiri', serif; }
+        /* Custom scrollbar untuk tabel/list */
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: #f1f5f9; }
+        ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 3px; }
+        ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-800 min-h-screen flex flex-col">
+
+    <!-- Navbar / Header -->
+    <header class="bg-emerald-800 text-white shadow-lg sticky top-0 z-30">
+        <div class="max-w-6xl mx-auto px-4 py-4 flex flex-col sm:flex-row justify-between items-center gap-3">
+            <div class="flex items-center gap-3">
+                <div class="bg-emerald-700 p-2.5 rounded-xl border border-emerald-600 shadow-inner">
+                    <i data-lucide="book-open-check" class="w-6 h-6 text-amber-300"></i>
+                </div>
+                <div>
+                    <h1 class="text-xl font-bold tracking-tight flex items-center gap-2">
+                        Mutaba'ah Yaumiyah
+                        <span id="online-badge" class="text-xs bg-emerald-400 text-emerald-950 px-2 py-0.5 rounded-full font-semibold flex items-center gap-1">
+                            <span class="w-1.5 h-1.5 rounded-full bg-emerald-950 animate-pulse"></span> Online Cloud
+                        </span>
+                    </h1>
+                    <p class="text-xs text-emerald-200">Pemantauan Amal & Ibadah Harian Kelompok Pengajian</p>
+                </div>
+            </div>
+            
+            <!-- Navigasi Tab -->
+            <nav class="flex bg-emerald-900/60 p-1 rounded-xl w-full sm:w-auto justify-center overflow-x-auto">
+                <button onclick="switchTab('input')" id="tab-input" class="tab-btn flex-1 sm:flex-none flex items-center justify-center gap-2 px-3.5 py-2 rounded-lg text-sm font-medium transition-all bg-white text-emerald-900 shadow-sm whitespace-nowrap">
+                    <i data-lucide="check-square" class="w-4 h-4"></i>
+                    <span>Input Harian</span>
+                </button>
+                <button onclick="switchTab('dashboard')" id="tab-dashboard" class="tab-btn flex-1 sm:flex-none flex items-center justify-center gap-2 px-3.5 py-2 rounded-lg text-sm font-medium transition-all text-emerald-100 hover:text-white whitespace-nowrap">
+                    <i data-lucide="bar-chart-3" class="w-4 h-4"></i>
+                    <span>Grafik Bulanan</span>
+                </button>
+                <button onclick="switchTab('anggota')" id="tab-anggota" class="tab-btn flex-1 sm:flex-none flex items-center justify-center gap-2 px-3.5 py-2 rounded-lg text-sm font-medium transition-all text-emerald-100 hover:text-white whitespace-nowrap">
+                    <i data-lucide="users" class="w-4 h-4"></i>
+                    <span>Anggota</span>
+                </button>
+                <button onclick="switchTab('sheets')" id="tab-sheets" class="tab-btn flex-1 sm:flex-none flex items-center justify-center gap-2 px-3.5 py-2 rounded-lg text-sm font-medium transition-all text-emerald-100 hover:text-white whitespace-nowrap">
+                    <i data-lucide="sheet" class="w-4 h-4"></i>
+                    <span>Google Sheets</span>
+                </button>
+            </nav>
+        </div>
+    </header>
+
+    <!-- Notifikasi Toast (Pengganti alert) -->
+    <div id="toast" class="fixed bottom-5 right-5 z-50 transform translate-y-20 opacity-0 transition-all duration-300 pointer-events-none">
+        <div class="bg-slate-900 text-white px-4 py-3 rounded-xl shadow-xl flex items-center gap-3 border border-slate-700">
+            <i id="toast-icon" data-lucide="check-circle-2" class="w-5 h-5 text-emerald-400"></i>
+            <span id="toast-message" class="text-sm font-medium">Laporan berhasil disimpan!</span>
+        </div>
+    </div>
+
+    <!-- Konten Utama -->
+    <main class="flex-1 max-w-6xl w-full mx-auto px-4 py-6">
+
+        <!-- Modal Login PIN Admin -->
+        <div id="admin-modal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+            <div class="bg-white rounded-2xl shadow-xl border border-slate-200 max-w-sm w-full p-6 space-y-4">
+                <div class="flex items-center justify-between">
+                    <h3 class="text-lg font-bold text-slate-800 flex items-center gap-2">
+                        <i data-lucide="shield-check" class="w-5 h-5 text-emerald-600"></i>
+                        Masuk Mode Admin
+                    </h3>
+                    <button onclick="closeAdminModal()" class="text-slate-400 hover:text-slate-600">
+                        <i data-lucide="x" class="w-5 h-5"></i>
+                    </button>
+                </div>
+                <p id="admin-modal-desc" class="text-xs text-slate-500">Masukkan PIN Admin untuk membuka akses penambahan & penghapusan anggota.</p>
+                <form onsubmit="verifyAdminPin(event)" class="space-y-4">
+                    <div>
+                        <input type="password" id="admin-pin-input" maxlength="8" required placeholder="Masukkan PIN (Default: 1234)" class="w-full border border-slate-300 rounded-xl px-4 py-2.5 text-center text-lg tracking-widest font-bold focus:ring-2 focus:ring-emerald-500 focus:outline-none">
+                    </div>
+                    <div class="flex justify-end gap-2">
+                        <button type="button" onclick="closeAdminModal()" class="px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-100">Batal</button>
+                        <button type="submit" class="bg-emerald-600 hover:bg-emerald-700 text-white px-5 py-2 rounded-xl text-xs font-semibold shadow-sm">Buka Akses</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <!-- ========================================== -->
+        <!-- HALAMAN 1: INPUT LAPORAN HARIAN ANGGOTA    -->
+        <!-- ========================================== -->
+        <section id="view-input" class="space-y-6">
+            <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 sm:p-6">
+                <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 pb-5 border-b border-slate-100">
+                    <div>
+                        <h2 class="text-lg font-bold text-slate-800">Isi Laporan Ibadah Harian</h2>
+                        <p class="text-sm text-slate-500">Pilih nama anggota dan tanggal laporan di bawah ini.</p>
+                    </div>
+                    <div class="font-arabic text-xl text-emerald-700 bg-emerald-50 px-4 py-1.5 rounded-xl border border-emerald-100">
+                        بِسْمِ اللَّهِ الرَّحْمَنِ الرَّحِيم
+                    </div>
+                </div>
+
+                <!-- Form Pemilihan Anggota & Tanggal -->
+                <form id="form-mutabaah" onsubmit="saveReport(event)" class="mt-6 space-y-6">
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 bg-slate-50 p-4 rounded-xl border border-slate-200/60">
+                        <div>
+                            <label class="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1.5">Nama Anggota</label>
+                            <select id="input-member" onchange="loadExistingReport()" required class="w-full bg-white border border-slate-300 rounded-xl px-3.5 py-2.5 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500">
+                                <!-- Diisi oleh JS -->
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1.5">Tanggal Laporan</label>
+                            <input type="date" id="input-date" onchange="loadExistingReport()" required class="w-full bg-white border border-slate-300 rounded-xl px-3.5 py-2.5 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500">
+                        </div>
+                    </div>
+
+                    <!-- Daftar Checklist Amalan -->
+                    <div>
+                        <div class="flex justify-between items-center mb-3">
+                            <h3 class="text-sm font-bold text-slate-700">Daftar Amalan Harian (Checklist)</h3>
+                            <span id="live-score-badge" class="text-xs font-bold bg-emerald-100 text-emerald-800 px-3 py-1 rounded-full">
+                                Skor Hari Ini: 0 / 100 Poin
+                            </span>
+                        </div>
+
+                        <div id="checklist-container" class="grid grid-cols-1 md:grid-cols-2 gap-3">
+                            <!-- Item checklist di-render oleh JS -->
+                        </div>
+                    </div>
+
+                    <!-- Catatan Tambahan / Tilawah -->
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-600 mb-1">Jumlah Halaman Tilawah Al-Qur'an</label>
+                            <div class="relative">
+                                <input type="number" id="input-tilawah-pages" min="0" max="604" value="0" class="w-full border border-slate-300 rounded-xl px-3.5 py-2.5 text-sm focus:ring-2 focus:ring-emerald-500 focus:outline-none" placeholder="Contoh: 4">
+                                <span class="absolute right-3.5 top-2.5 text-xs text-slate-400 font-medium">Halaman</span>
+                            </div>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-600 mb-1">Catatan / Udzur (Opsional)</label>
+                            <input type="text" id="input-notes" class="w-full border border-slate-300 rounded-xl px-3.5 py-2.5 text-sm focus:ring-2 focus:ring-emerald-500 focus:outline-none" placeholder="Misal: Sedang safar / sakit...">
+                        </div>
+                    </div>
+
+                    <!-- Tombol Simpan -->
+                    <div class="pt-2 flex justify-end">
+                        <button type="submit" id="btn-save-report" class="w-full sm:w-auto bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800 text-white font-semibold px-6 py-3 rounded-xl shadow-md shadow-emerald-600/20 transition-all flex items-center justify-center gap-2">
+                            <i data-lucide="cloud-upload" class="w-5 h-5"></i>
+                            <span>Simpan Laporan Online</span>
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </section>
+
+        <!-- ========================================== -->
+        <!-- HALAMAN 2: DASHBOARD & GRAFIK BULANAN      -->
+        <!-- ========================================== -->
+        <section id="view-dashboard" class="hidden space-y-6">
+            <!-- Filter Bulan & Anggota -->
+            <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+                <div>
+                    <h2 class="text-lg font-bold text-slate-800">Grafik Evaluasi Bulanan</h2>
+                    <p class="text-sm text-slate-500">Data tersinkronisasi otomatis secara real-time dari seluruh anggota.</p>
+                </div>
+                <div class="flex flex-wrap items-center gap-3 w-full sm:w-auto">
+                    <div class="flex-1 sm:flex-none">
+                        <label class="block text-[10px] font-bold uppercase text-slate-400 mb-1">Pilih Bulan</label>
+                        <input type="month" id="filter-month" onchange="renderDashboard()" class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-sm font-medium focus:ring-2 focus:ring-emerald-500 focus:outline-none">
+                    </div>
+                    <div class="flex-1 sm:flex-none">
+                        <label class="block text-[10px] font-bold uppercase text-slate-400 mb-1">Filter Anggota</label>
+                        <select id="filter-member" onchange="renderDashboard()" class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-sm font-medium focus:ring-2 focus:ring-emerald-500 focus:outline-none">
+                            <option value="ALL">Semua Anggota (Rata-rata)</option>
+                            <!-- Diisi JS -->
+                        </select>
+                    </div>
+                    <div class="flex-1 sm:flex-none self-end">
+                        <button onclick="exportToCSV()" class="w-full bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 px-3.5 py-2 rounded-xl text-sm font-semibold transition-colors flex items-center justify-center gap-1.5">
+                            <i data-lucide="download" class="w-4 h-4"></i>
+                            <span>Unduh CSV</span>
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Kartu Ringkasan Statistik (KPI) -->
+            <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+                <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm">
+                    <div class="flex items-center gap-2 text-slate-500 text-xs font-semibold mb-1">
+                        <i data-lucide="award" class="w-4 h-4 text-amber-500"></i>
+                        <span>Rata-Rata Skor</span>
+                    </div>
+                    <div class="text-2xl font-bold text-slate-800" id="stat-avg-score">0%</div>
+                    <div class="text-xs text-emerald-600 mt-1 font-medium">Dari target 100 poin/hari</div>
+                </div>
+
+                <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm">
+                    <div class="flex items-center gap-2 text-slate-500 text-xs font-semibold mb-1">
+                        <i data-lucide="book-open" class="w-4 h-4 text-emerald-600"></i>
+                        <span>Total Tilawah</span>
+                    </div>
+                    <div class="text-2xl font-bold text-slate-800"><span id="stat-total-pages">0</span> <span class="text-sm font-normal text-slate-500">Hal</span></div>
+                    <div class="text-xs text-slate-500 mt-1" id="stat-juz-est">Setara ~0 Juz</div>
+                </div>
+
+                <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm">
+                    <div class="flex items-center gap-2 text-slate-500 text-xs font-semibold mb-1">
+                        <i data-lucide="calendar-check" class="w-4 h-4 text-blue-600"></i>
+                        <span>Laporan Masuk</span>
+                    </div>
+                    <div class="text-2xl font-bold text-slate-800" id="stat-total-reports">0</div>
+                    <div class="text-xs text-slate-500 mt-1">Hari tercatat bulan ini</div>
+                </div>
+
+                <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm">
+                    <div class="flex items-center gap-2 text-slate-500 text-xs font-semibold mb-1">
+                        <i data-lucide="trophy" class="w-4 h-4 text-purple-600"></i>
+                        <span>Anggota Terajin</span>
+                    </div>
+                    <div class="text-lg font-bold text-slate-800 truncate" id="stat-top-member">-</div>
+                    <div class="text-xs text-purple-600 mt-1 font-medium" id="stat-top-score">Skor tertinggi</div>
+                </div>
+            </div>
+
+            <!-- Area Grafik Utama -->
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                <!-- Grafik 1: Tren Harian dalam 1 Bulan (Line Chart) -->
+                <div class="lg:col-span-2 bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
+                    <div class="flex justify-between items-center mb-4">
+                        <div>
+                            <h3 class="font-bold text-slate-800 text-base">Grafik Tren Konsistensi Harian</h3>
+                            <p class="text-xs text-slate-500">Pergerakan poin ibadah dari tanggal 1 hingga akhir bulan</p>
+                        </div>
+                    </div>
+                    <div class="relative h-72 w-full">
+                        <canvas id="chart-monthly-trend"></canvas>
+                    </div>
+                </div>
+
+                <!-- Grafik 2: Perbandingan Antar Anggota (Bar Chart) -->
+                <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
+                    <div class="mb-4">
+                        <h3 class="font-bold text-slate-800 text-base">Peringkat Keaktifan Anggota</h3>
+                        <p class="text-xs text-slate-500">Rata-rata skor bulan terpilih</p>
+                    </div>
+                    <div class="relative h-72 w-full">
+                        <canvas id="chart-member-comparison"></canvas>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Grafik 3: Persentase Ketercapaian Per Jenis Ibadah -->
+            <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
+                <div class="mb-4">
+                    <h3 class="font-bold text-slate-800 text-base">Analisa Kekuatan & Kelemahan Amalan Kelompok</h3>
+                    <p class="text-xs text-slate-500">Persentase pelaksanaan setiap item ibadah selama bulan ini (untuk bahan evaluasi murabbi/ketua)</p>
+                </div>
+                <div class="relative h-64 w-full">
+                    <canvas id="chart-habit-breakdown"></canvas>
+                </div>
+            </div>
+        </section>
+
+        <!-- ========================================== -->
+        <!-- HALAMAN 3: MANAJEMEN ANGGOTA KELOMPOK      -->
+        <!-- ========================================== -->
+        <section id="view-anggota" class="hidden space-y-6">
+            <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 sm:p-6">
+                <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 pb-5 border-b border-slate-100">
+                    <div>
+                        <h2 class="text-lg font-bold text-slate-800 flex items-center gap-2">
+                            Daftar Anggota Kelompok Pengajian
+                            <span id="admin-status-badge" class="text-[11px] bg-slate-100 text-slate-600 px-2.5 py-0.5 rounded-full font-semibold flex items-center gap-1">
+                                <i data-lucide="lock" class="w-3 h-3"></i> Mode Lihat (Anggota)
+                            </span>
+                        </h2>
+                        <p class="text-sm text-slate-500">Hanya Admin yang dapat menambah atau menghapus anggota kelompok.</p>
+                    </div>
+                    <div class="flex flex-wrap items-center gap-2">
+                        <button id="btn-toggle-admin" onclick="openAdminModal()" class="text-xs bg-emerald-600 hover:bg-emerald-700 text-white px-3.5 py-2 rounded-lg font-semibold transition-colors flex items-center gap-1.5 shadow-sm">
+                            <i data-lucide="key-round" class="w-3.5 h-3.5"></i>
+                            <span>Masuk sebagai Admin</span>
+                        </button>
+                        <button id="btn-logout-admin" onclick="logoutAdmin()" class="hidden text-xs bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 px-3.5 py-2 rounded-lg font-semibold transition-colors flex items-center gap-1.5">
+                            <i data-lucide="log-out" class="w-3.5 h-3.5"></i>
+                            <span>Keluar Mode Admin</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Panel Khusus Admin (Tersembunyi jika bukan Admin) -->
+                <div id="admin-controls-panel" class="hidden mt-5 p-4 bg-emerald-50/70 border border-emerald-200 rounded-xl space-y-4">
+                    <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2">
+                        <span class="text-xs font-bold text-emerald-900 uppercase tracking-wider flex items-center gap-1.5">
+                            <i data-lucide="shield-check" class="w-4 h-4 text-emerald-600"></i> Panel Kontrol Admin Aktif
+                        </span>
+                        <div class="flex items-center gap-2">
+                            <button onclick="seedInitialData()" class="text-xs bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 px-3 py-1.5 rounded-lg font-medium transition-colors flex items-center gap-1.5">
+                                <i data-lucide="sparkles" class="w-3.5 h-3.5 text-amber-500"></i>
+                                <span>Isi Contoh Data</span>
+                            </button>
+                            <button onclick="promptChangePin()" class="text-xs bg-white hover:bg-slate-50 text-emerald-800 border border-emerald-200 px-3 py-1.5 rounded-lg font-medium transition-colors flex items-center gap-1.5">
+                                <i data-lucide="settings" class="w-3.5 h-3.5"></i>
+                                <span>Ubah PIN Admin</span>
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Form Tambah Anggota (Hanya tampil untuk Admin) -->
+                    <form onsubmit="addMember(event)" class="flex flex-col sm:flex-row gap-3">
+                        <input type="text" id="new-member-name" required placeholder="Masukkan nama lengkap anggota baru..." class="flex-1 bg-white border border-slate-300 rounded-xl px-4 py-2.5 text-sm focus:ring-2 focus:ring-emerald-500 focus:outline-none">
+                        <input type="text" id="new-member-role" placeholder="Peran (Misal: Anggota / Sekretaris)" class="sm:w-56 bg-white border border-slate-300 rounded-xl px-4 py-2.5 text-sm focus:ring-2 focus:ring-emerald-500 focus:outline-none">
+                        <button type="submit" class="bg-emerald-600 hover:bg-emerald-700 text-white font-semibold px-5 py-2.5 rounded-xl text-sm transition-colors flex items-center justify-center gap-2 shadow-sm">
+                            <i data-lucide="user-plus" class="w-4 h-4"></i>
+                            <span>Tambah Anggota</span>
+                        </button>
+                    </form>
+                </div>
+
+                <!-- Tabel Anggota -->
+                <div class="mt-6 overflow-x-auto">
+                    <table class="w-full text-left border-collapse">
+                        <thead>
+                            <tr class="border-b border-slate-200 text-xs font-bold uppercase text-slate-400">
+                                <th class="py-3 px-4">No</th>
+                                <th class="py-3 px-4">Nama Anggota</th>
+                                <th class="py-3 px-4">Peran</th>
+                                <th class="py-3 px-4 text-center">Total Laporan</th>
+                                <th id="col-admin-action" class="hidden py-3 px-4 text-right">Aksi Admin</th>
+                            </tr>
+                        </thead>
+                        <tbody id="member-list-body" class="divide-y divide-slate-100 text-sm">
+                            <!-- Diisi JS -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+        <!-- ========================================== -->
+        <!-- HALAMAN 4: INTEGRASI GOOGLE SHEETS         -->
+        <!-- ========================================== -->
+        <section id="view-sheets" class="hidden space-y-6">
+            <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 sm:p-6 space-y-6">
+                <div class="border-b border-slate-100 pb-4">
+                    <h2 class="text-lg font-bold text-slate-800 flex items-center gap-2">
+                        <i data-lucide="table" class="w-5 h-5 text-emerald-600"></i>
+                        Hubungkan ke Google Sheets
+                    </h2>
+                    <p class="text-sm text-slate-500 mt-1">Pilih salah satu dari dua cara di bawah ini untuk memindahkan atau menyinkronkan data ke Google Sheets Anda.</p>
+                </div>
+
+                <!-- Cara 1: Unduh CSV -->
+                <div class="bg-emerald-50/60 border border-emerald-200 rounded-xl p-4 sm:p-5 space-y-3">
+                    <div class="flex items-center justify-between flex-wrap gap-2">
+                        <h3 class="font-bold text-emerald-950 text-sm">Cara 1: Ekspor Cepat via File CSV (Paling Mudah)</h3>
+                        <button onclick="exportToCSV()" class="bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold px-4 py-2 rounded-lg shadow-sm flex items-center gap-1.5">
+                            <i data-lucide="file-spreadsheet" class="w-4 h-4"></i>
+                            <span>Unduh Data Bulan Ini (.CSV)</span>
+                        </button>
+                    </div>
+                    <p class="text-xs text-emerald-800 leading-relaxed">
+                        Klik tombol di atas untuk mengunduh rekap laporan bulan yang dipilih, lalu buka <strong>Google Sheets &rarr; File &rarr; Impor (Import) &rarr; Upload</strong> file CSV tersebut.
+                    </p>
+                </div>
+
+                <!-- Cara 2: Webhook Otomatis Google Apps Script -->
+                <div class="bg-slate-50 border border-slate-200 rounded-xl p-4 sm:p-5 space-y-4">
+                    <div>
+                        <h3 class="font-bold text-slate-800 text-sm">Cara 2: Kirim Otomatis Setiap Ada Laporan Baru (Google Apps Script)</h3>
+                        <p class="text-xs text-slate-600 mt-1">Setiap kali anggota menekan tombol simpan, data akan otomatis ditambahkan sebagai baris baru di Google Sheets Anda.</p>
+                    </div>
+
+                    <form onsubmit="saveWebhookUrl(event)" class="flex flex-col sm:flex-row gap-2">
+                        <input type="url" id="sheets-webhook-url" placeholder="Tempel URL Web App Google Apps Script di sini (https://script.google.com/macros/s/...)" class="flex-1 bg-white border border-slate-300 rounded-xl px-3.5 py-2 text-xs focus:ring-2 focus:ring-emerald-500 focus:outline-none">
+                        <button type="submit" class="bg-slate-800 hover:bg-slate-900 text-white text-xs font-semibold px-4 py-2.5 rounded-xl transition-colors">
+                            Simpan URL Webhook
+                        </button>
+                    </form>
+
+                    <div class="space-y-2 pt-2">
+                        <div class="flex justify-between items-center">
+                            <span class="text-xs font-bold text-slate-700">Kode Google Apps Script (Salin & Tempel di Google Sheets Anda):</span>
+                            <button onclick="copyAppsScript()" class="text-xs bg-white border border-slate-300 hover:bg-slate-100 text-slate-700 px-2.5 py-1 rounded-lg font-medium flex items-center gap-1">
+                                <i data-lucide="copy" class="w-3.5 h-3.5"></i> Salin Kode
+                            </button>
+                        </div>
+                        <pre id="apps-script-code" class="bg-slate-900 text-emerald-300 p-3.5 rounded-xl text-[11px] overflow-x-auto leading-relaxed font-mono">function doPost(e) {
+  var sheet = SpreadsheetApp.getActiveSpreadsheet().getActiveSheet();
+  var data = JSON.parse(e.postData.contents);
+  
+  // Buat header otomatis jika baris pertama kosong
+  if (sheet.getLastRow() === 0) {
+    sheet.appendRow(["Waktu Input", "Tanggal Laporan", "Nama Anggota", "Skor", "Halaman Tilawah", "Catatan", "Detail Amalan"]);
+  }
+  
+  sheet.appendRow([
+    new Date(),
+    data.date,
+    data.memberName,
+    data.score,
+    data.pages,
+    data.notes,
+    data.habitsSummary
+  ]);
+  
+  return ContentService.createTextOutput(JSON.stringify({status: "success"})).setMimeType(ContentService.MimeType.JSON);
+}</pre>
+                        <ol class="text-xs text-slate-600 list-decimal list-inside space-y-1 pt-1">
+                            <li>Buka Google Sheets baru, klik menu <strong>Ekstensi (Extensions) &rarr; Apps Script</strong>.</li>
+                            <li>Hapus kode lama, tempel kode di atas, lalu klik ikon <strong>Simpan (Save)</strong>.</li>
+                            <li>Klik <strong>Terapkan (Deploy) &rarr; Deployment baru &rarr; Aplikasi Web (Web App)</strong>.</li>
+                            <li>Pada bagian <em>Yang memiliki akses (Who has access)</em>, pilih <strong>Siapa saja (Anyone)</strong>, lalu klik Terapkan.</li>
+                            <li>Salin <strong>URL Aplikasi Web</strong> yang muncul dan tempelkan pada kolom di atas.</li>
+                        </ol>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <footer class="bg-white border-t border-slate-200 py-4 mt-auto">
+        <div class="max-w-6xl mx-auto px-4 text-center text-xs text-slate-400 flex flex-col sm:flex-row justify-between items-center gap-2">
+            <span>Aplikasi Mutaba'ah Yaumiyah Kelompok Pengajian • Sinkronisasi Cloud Aktif</span>
+            <span id="user-session-id" class="font-mono text-[10px] text-slate-400">Menghubungkan...</span>
+        </div>
+    </footer>
+
+    <!-- LOGIKA JAVASCRIPT APLIKASI DENGAN PENYIMPANAN CLOUD REAL-TIME -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously, signInWithCustomToken, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, doc, setDoc, deleteDoc, onSnapshot, collection } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        // 1. KONFIGURASI DAFTAR AMALAN HARIAN (Total = 100 Poin)
+        const HABITS = [
+            { id: 'sholat_jamaah', label: 'Sholat Fardhu 5 Waktu (Berjamaah / Awal Waktu)', points: 25, icon: 'moon' },
+            { id: 'tilawah', label: 'Tilawah Al-Qur\'an Harian (Min. 1 Lembar/Hari)', points: 20, icon: 'book-open' },
+            { id: 'tahajud', label: 'Sholat Malam / Qiyamul Lail (Tahajud & Witir)', points: 15, icon: 'sparkles' },
+            { id: 'dhuha', label: 'Sholat Sunnah Dhuha', points: 10, icon: 'sun' },
+            { id: 'dzikir', label: 'Dzikir Pagi & Petang (Al-Ma\'tsurat)', points: 15, icon: 'heart' },
+            { id: 'sedekah', label: 'Infaq / Sedekah Harian (Subuh / Umum)', points: 10, icon: 'coins' },
+            { id: 'kajian', label: 'Murojaah Hafalan / Membaca Buku Islam', points: 5, icon: 'bookmark' }
+        ];
+
+        // 2. INISIALISASI CLOUD STORAGE
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'default-mutabaah-app';
+        const firebaseConfig = typeof __firebase_config !== 'undefined' ? JSON.parse(__firebase_config) : null;
+
+        let db = null;
+        let auth = null;
+        let currentUser = null;
+
+        let appData = {
+            members: [],
+            reports: [],
+            webhookUrl: '',
+            adminPin: '1234'
+        };
+
+        let isAdmin = false;
+        let isChangingPin = false;
+
+        let trendChartInstance = null;
+        let comparisonChartInstance = null;
+        let habitChartInstance = null;
+
+        // 3. INISIALISASI SAAT HALAMAN DIMUAT
+        window.addEventListener('DOMContentLoaded', async () => {
+            lucide.createIcons();
+            
+            const today = new Date().toISOString().split('T')[0];
+            document.getElementById('input-date').value = today;
+            document.getElementById('filter-month').value = today.substring(0, 7);
+
+            renderChecklistForm();
+
+            if (firebaseConfig) {
+                const app = initializeApp(firebaseConfig);
+                auth = getAuth(app);
+                db = getFirestore(app);
+
+                // Autentikasi wajib sebelum membaca/menulis data
+                try {
+                    if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+                        await signInWithCustomToken(auth, __initial_auth_token);
+                    } else {
+                        await signInAnonymously(auth);
+                    }
+                } catch (err) {
+                    console.error("Auth error:", err);
+                    showToast("Gagal terhubung ke layanan online.", true);
+                }
+
+                onAuthStateChanged(auth, (user) => {
+                    if (user) {
+                        currentUser = user;
+                        document.getElementById('user-session-id').textContent = `ID Sesi: ${user.uid}`;
+                        setupRealtimeListeners();
+                    }
+                });
+            }
+        });
+
+        // Mendengarkan perubahan data secara Real-time dari Cloud
+        function setupRealtimeListeners() {
+            if (!currentUser || !db) return;
+
+            // Listener Koleksi Anggota (Public agar seluruh anggota kelompok melihat daftar yang sama)
+            const membersCol = collection(db, 'artifacts', appId, 'public', 'data', 'mutabaah_members');
+            onSnapshot(membersCol, (snapshot) => {
+                appData.members = snapshot.docs.map(d => ({ id: d.id, ...d.data() }));
+                appData.members.sort((a, b) => (a.name || '').localeCompare(b.name || ''));
+                
+                // Jika belum ada anggota sama sekali, buat data awal otomatis
+                if (appData.members.length === 0) {
+                    seedInitialData(true);
+                } else {
+                    populateMemberDropdowns();
+                    loadExistingReport();
+                    renderMemberTable();
+                    if (!document.getElementById('view-dashboard').classList.contains('hidden')) {
+                        renderDashboard();
+                    }
+                }
+            }, (error) => {
+                console.error("Error listening members:", error);
+            });
+
+            // Listener Koleksi Laporan Harian
+            const reportsCol = collection(db, 'artifacts', appId, 'public', 'data', 'mutabaah_reports');
+            onSnapshot(reportsCol, (snapshot) => {
+                appData.reports = snapshot.docs.map(d => ({ id: d.id, ...d.data() }));
+                loadExistingReport();
+                renderMemberTable();
+                if (!document.getElementById('view-dashboard').classList.contains('hidden')) {
+                    renderDashboard();
+                }
+            }, (error) => {
+                console.error("Error listening reports:", error);
+            });
+
+            // Listener Pengaturan Webhook Google Sheets & PIN Admin
+            const settingsDoc = doc(db, 'artifacts', appId, 'public', 'data', 'mutabaah_settings', 'config');
+            onSnapshot(settingsDoc, (docSnap) => {
+                if (docSnap.exists()) {
+                    const data = docSnap.data();
+                    appData.webhookUrl = data.webhookUrl || '';
+                    appData.adminPin = data.adminPin || '1234';
+                    document.getElementById('sheets-webhook-url').value = appData.webhookUrl;
+                }
+            }, (error) => {
+                console.error("Error listening settings:", error);
+            });
+        }
+
+        // Mengisi Data Contoh Awal ke Cloud jika database masih kosong
+        window.seedInitialData = async function(isAuto = false) {
+            if (!currentUser || !db) return;
+            if (!isAuto && !isAdmin) {
+                showToast('Hanya Admin yang dapat mengisi data contoh.', true);
+                return;
+            }
+
+            const defaultMembers = [
+                { id: 'm1', name: 'Ustadz Ahmad Fauzi', role: 'Pembina / Ketua' },
+                { id: 'm2', name: 'Budi Santoso', role: 'Anggota' },
+                { id: 'm3', name: 'Rizky Ramadhan', role: 'Sekretaris' },
+                { id: 'm4', name: 'Hendra Wijaya', role: 'Anggota' },
+                { id: 'm5', name: 'Fajar Nugroho', role: 'Bendahara' }
+            ];
+
+            for (const m of defaultMembers) {
+                await setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'mutabaah_members', m.id), {
+                    name: m.name,
+                    role: m.role
+                });
+            }
+
+            const now = new Date();
+            const year = now.getFullYear();
+            const month = String(now.getMonth() + 1).padStart(2, '0');
+            const maxDay = Math.min(now.getDate(), 15);
+
+            for (let mIdx = 0; mIdx < defaultMembers.length; mIdx++) {
+                const member = defaultMembers[mIdx];
+                for (let d = 1; d <= maxDay; d++) {
+                    if (Math.random() > 0.85) continue;
+                    const dayStr = String(d).padStart(2, '0');
+                    const dateStr = `${year}-${month}-${dayStr}`;
+                    
+                    let habitsObj = {};
+                    let score = 0;
+                    const diligence = mIdx === 0 ? 0.85 : (0.55 + (mIdx * 0.08));
+
+                    HABITS.forEach(h => {
+                        const done = Math.random() < diligence;
+                        habitsObj[h.id] = done;
+                        if (done) score += h.points;
+                    });
+
+                    const pages = habitsObj['tilawah'] ? Math.floor(Math.random() * 6) + 2 : 0;
+                    const reportId = `${member.id}_${dateStr}`;
+
+                    await setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'mutabaah_reports', reportId), {
+                        memberId: member.id,
+                        date: dateStr,
+                        habits: habitsObj,
+                        pages: pages,
+                        notes: '',
+                        score: score
+                    });
+                }
+            }
+
+            if (!isAuto) showToast('Data contoh berhasil ditambahkan ke cloud!');
+        };
+
+        // 4. NAVIGASI TAB
+        window.switchTab = function(tabName) {
+            ['input', 'dashboard', 'anggota', 'sheets'].forEach(t => {
+                document.getElementById(`view-${t}`).classList.add('hidden');
+                const btn = document.getElementById(`tab-${t}`);
+                btn.classList.remove('bg-white', 'text-emerald-900', 'shadow-sm');
+                btn.classList.add('text-emerald-100', 'hover:text-white');
+            });
+
+            document.getElementById(`view-${tabName}`).classList.remove('hidden');
+            const activeBtn = document.getElementById(`tab-${tabName}`);
+            activeBtn.classList.remove('text-emerald-100', 'hover:text-white');
+            activeBtn.classList.add('bg-white', 'text-emerald-900', 'shadow-sm');
+
+            if (tabName === 'dashboard') {
+                renderDashboard();
+            } else if (tabName === 'anggota') {
+                renderMemberTable();
+            }
+        };
+
+        // 5. LOGIKA FORM INPUT HARIAN
+        function renderChecklistForm() {
+            const container = document.getElementById('checklist-container');
+            container.innerHTML = HABITS.map(h => `
+                <label class="flex items-center justify-between p-3.5 rounded-xl border border-slate-200 hover:border-emerald-400 hover:bg-emerald-50/40 cursor-pointer transition-all select-none">
+                    <div class="flex items-center gap-3">
+                        <input type="checkbox" id="chk_${h.id}" onchange="calculateLiveScore()" class="w-5 h-5 rounded text-emerald-600 focus:ring-emerald-500 border-slate-300 cursor-pointer">
+                        <div>
+                            <div class="text-sm font-semibold text-slate-800">${h.label}</div>
+                            <div class="text-xs text-slate-400">Bobot: +${h.points} Poin</div>
+                        </div>
+                    </div>
+                    <div class="bg-slate-100 p-2 rounded-lg text-slate-500">
+                        <i data-lucide="${h.icon}" class="w-4 h-4"></i>
+                    </div>
+                </label>
+            `).join('');
+            lucide.createIcons();
+        }
+
+        function populateMemberDropdowns() {
+            const inputSelect = document.getElementById('input-member');
+            const filterSelect = document.getElementById('filter-member');
+            const currentInputVal = inputSelect.value;
+            const currentFilterVal = filterSelect.value;
+            
+            const optionsHtml = appData.members.map(m => `<option value="${m.id}">${m.name}</option>`).join('');
+            inputSelect.innerHTML = optionsHtml;
+            filterSelect.innerHTML = `<option value="ALL">Semua Anggota (Rata-rata Kelompok)</option>` + optionsHtml;
+
+            if (currentInputVal && appData.members.some(m => m.id === currentInputVal)) {
+                inputSelect.value = currentInputVal;
+            }
+            if (currentFilterVal && (currentFilterVal === 'ALL' || appData.members.some(m => m.id === currentFilterVal))) {
+                filterSelect.value = currentFilterVal;
+            }
+        }
+
+        window.calculateLiveScore = function() {
+            let total = 0;
+            HABITS.forEach(h => {
+                const cb = document.getElementById(`chk_${h.id}`);
+                if (cb && cb.checked) total += h.points;
+            });
+            document.getElementById('live-score-badge').textContent = `Skor Hari Ini: ${total} / 100 Poin`;
+            return total;
+        };
+
+        window.loadExistingReport = function() {
+            const memberId = document.getElementById('input-member').value;
+            const date = document.getElementById('input-date').value;
+            const existing = appData.reports.find(r => r.memberId === memberId && r.date === date);
+
+            HABITS.forEach(h => {
+                const cb = document.getElementById(`chk_${h.id}`);
+                if (cb) cb.checked = existing && existing.habits ? !!existing.habits[h.id] : false;
+            });
+
+            document.getElementById('input-tilawah-pages').value = existing ? (existing.pages || 0) : 0;
+            document.getElementById('input-notes').value = existing ? (existing.notes || '') : '';
+            calculateLiveScore();
+        };
+
+        window.saveReport = async function(e) {
+            e.preventDefault();
+            if (!currentUser || !db) {
+                showToast('Sedang menghubungkan ke server, coba sesaat lagi...', true);
+                return;
+            }
+
+            const btn = document.getElementById('btn-save-report');
+            btn.disabled = true;
+            btn.classList.add('opacity-70');
+
+            try {
+                const memberId = document.getElementById('input-member').value;
+                const date = document.getElementById('input-date').value;
+                const pages = parseInt(document.getElementById('input-tilawah-pages').value) || 0;
+                const notes = document.getElementById('input-notes').value.trim();
+
+                let habitsObj = {};
+                let completedLabels = [];
+                let score = 0;
+                HABITS.forEach(h => {
+                    const isChecked = document.getElementById(`chk_${h.id}`).checked;
+                    habitsObj[h.id] = isChecked;
+                    if (isChecked) {
+                        score += h.points;
+                        completedLabels.push(h.label.split('(')[0].trim());
+                    }
+                });
+
+                const reportId = `${memberId}_${date}`;
+                const newRecord = { memberId, date, habits: habitsObj, pages, notes, score, updatedAt: new Date().toISOString() };
+
+                // Simpan ke Cloud
+                await setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'mutabaah_reports', reportId), newRecord);
+
+                const memberName = appData.members.find(m => m.id === memberId)?.name || 'Anggota';
+
+                // Kirim otomatis ke Google Sheets jika Webhook URL sudah dikonfigurasi
+                if (appData.webhookUrl) {
+                    fetch(appData.webhookUrl, {
+                        method: 'POST',
+                        mode: 'no-cors',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({
+                            date,
+                            memberName,
+                            score,
+                            pages,
+                            notes,
+                            habitsSummary: completedLabels.join(', ')
+                        })
+                    }).catch(err => console.warn('Webhook sync warning:', err));
+                }
+
+                showToast(`Laporan ${memberName} (${date}) tersimpan online! Skor: ${score}`);
+            } catch (err) {
+                console.error(err);
+                showToast('Gagal menyimpan laporan.', true);
+            } finally {
+                btn.disabled = false;
+                btn.classList.remove('opacity-70');
+            }
+        };
+
+        // 6. LOGIKA DASHBOARD & GRAFIK BULANAN (CHART.JS)
+        window.renderDashboard = function() {
+            const selectedMonth = document.getElementById('filter-month').value;
+            const selectedMember = document.getElementById('filter-member').value;
+
+            if (!selectedMonth) return;
+
+            const monthReports = appData.reports.filter(r => r.date && r.date.startsWith(selectedMonth));
+            const filteredReports = selectedMember === 'ALL' 
+                ? monthReports 
+                : monthReports.filter(r => r.memberId === selectedMember);
+
+            const totalReports = filteredReports.length;
+            const avgScore = totalReports > 0 
+                ? Math.round(filteredReports.reduce((acc, r) => acc + (r.score || 0), 0) / totalReports) 
+                : 0;
+            const totalPages = filteredReports.reduce((acc, r) => acc + (r.pages || 0), 0);
+            const estJuz = (totalPages / 20).toFixed(1);
+
+            document.getElementById('stat-avg-score').textContent = `${avgScore}%`;
+            document.getElementById('stat-total-pages').textContent = totalPages;
+            document.getElementById('stat-juz-est').textContent = `Setara ~${estJuz} Juz`;
+            document.getElementById('stat-total-reports').textContent = totalReports;
+
+            let memberScores = appData.members.map(m => {
+                const mReps = monthReports.filter(r => r.memberId === m.id);
+                const mAvg = mReps.length > 0 
+                    ? Math.round(mReps.reduce((sum, r) => sum + (r.score || 0), 0) / mReps.length) 
+                    : 0;
+                return { name: m.name, avg: mAvg, count: mReps.length };
+            }).sort((a, b) => b.avg - a.avg);
+
+            if (memberScores.length > 0 && memberScores[0].avg > 0) {
+                document.getElementById('stat-top-member').textContent = memberScores[0].name;
+                document.getElementById('stat-top-score').textContent = `Rata-rata ${memberScores[0].avg} poin`;
+            } else {
+                document.getElementById('stat-top-member').textContent = '-';
+                document.getElementById('stat-top-score').textContent = 'Belum ada data';
+            }
+
+            renderTrendChart(selectedMonth, filteredReports);
+            renderComparisonChart(memberScores);
+            renderHabitBreakdownChart(filteredReports);
+        };
+
+        function renderTrendChart(yearMonth, reports) {
+            const [year, month] = yearMonth.split('-').map(Number);
+            const daysInMonth = new Date(year, month, 0).getDate();
+
+            const labels = [];
+            const dataPoints = [];
+
+            for (let d = 1; d <= daysInMonth; d++) {
+                const dayStr = String(d).padStart(2, '0');
+                const fullDate = `${yearMonth}-${dayStr}`;
+                labels.push(`Tgl ${d}`);
+
+                const dayReps = reports.filter(r => r.date === fullDate);
+                if (dayReps.length > 0) {
+                    const avg = Math.round(dayReps.reduce((s, r) => s + (r.score || 0), 0) / dayReps.length);
+                    dataPoints.push(avg);
+                } else {
+                    dataPoints.push(null);
+                }
+            }
+
+            const ctx = document.getElementById('chart-monthly-trend').getContext('2d');
+            if (trendChartInstance) trendChartInstance.destroy();
+
+            trendChartInstance = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: labels,
+                    datasets: [{
+                        label: 'Skor Ibadah Harian',
+                        data: dataPoints,
+                        borderColor: '#059669',
+                        backgroundColor: 'rgba(16, 185, 129, 0.12)',
+                        borderWidth: 2.5,
+                        pointBackgroundColor: '#047857',
+                        pointRadius: 4,
+                        tension: 0.3,
+                        fill: true,
+                        spanGaps: true
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    scales: {
+                        y: { beginAtZero: true, max: 100, ticks: { stepSize: 20 } },
+                        x: { grid: { display: false }, ticks: { maxTicksLimit: 15, font: { size: 11 } } }
+                    },
+                    plugins: { legend: { display: false } }
+                }
+            });
+        }
+
+        function renderComparisonChart(memberScores) {
+            const ctx = document.getElementById('chart-member-comparison').getContext('2d');
+            if (comparisonChartInstance) comparisonChartInstance.destroy();
+
+            comparisonChartInstance = new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: memberScores.map(m => m.name.split(' ')[0]),
+                    datasets: [{
+                        label: 'Rata-rata Skor',
+                        data: memberScores.map(m => m.avg),
+                        backgroundColor: ['#059669', '#10b981', '#34d399', '#6ee7b7', '#a7f3d0'],
+                        borderRadius: 6
+                    }]
+                },
+                options: {
+                    indexAxis: 'y',
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    scales: {
+                        x: { beginAtZero: true, max: 100 },
+                        y: { grid: { display: false } }
+                    },
+                    plugins: { legend: { display: false } }
+                }
+            });
+        }
+
+        function renderHabitBreakdownChart(reports) {
+            const totalReports = reports.length;
+            const percentages = HABITS.map(h => {
+                if (totalReports === 0) return 0;
+                const doneCount = reports.filter(r => r.habits && r.habits[h.id]).length;
+                return Math.round((doneCount / totalReports) * 100);
+            });
+
+            const ctx = document.getElementById('chart-habit-breakdown').getContext('2d');
+            if (habitChartInstance) habitChartInstance.destroy();
+
+            habitChartInstance = new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: HABITS.map(h => h.label.split('(')[0].trim()),
+                    datasets: [{
+                        label: 'Persentase Ketercapaian (%)',
+                        data: percentages,
+                        backgroundColor: percentages.map(p => p >= 75 ? '#059669' : (p >= 50 ? '#f59e0b' : '#ef4444')),
+                        borderRadius: 8
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    scales: {
+                        y: { beginAtZero: true, max: 100, ticks: { callback: v => v + '%' } },
+                        x: { grid: { display: false }, ticks: { font: { size: 11 } } }
+                    },
+                    plugins: { legend: { display: false } }
+                }
+            });
+        }
+
+        // 7. MANAJEMEN ADMIN & ANGGOTA (CLOUD)
+        window.openAdminModal = function() {
+            isChangingPin = false;
+            document.getElementById('admin-modal-desc').textContent = 'Masukkan PIN Admin untuk membuka akses penambahan & penghapusan anggota.';
+            document.getElementById('admin-pin-input').placeholder = 'Masukkan PIN (Default: 1234)';
+            document.getElementById('admin-pin-input').value = '';
+            document.getElementById('admin-modal').classList.remove('hidden');
+            setTimeout(() => document.getElementById('admin-pin-input').focus(), 100);
+        };
+
+        window.promptChangePin = function() {
+            if (!isAdmin) return;
+            isChangingPin = true;
+            document.getElementById('admin-modal-desc').textContent = 'Masukkan PIN Admin baru (4 - 8 karakter/angka):';
+            document.getElementById('admin-pin-input').placeholder = 'PIN Baru';
+            document.getElementById('admin-pin-input').value = '';
+            document.getElementById('admin-modal').classList.remove('hidden');
+            setTimeout(() => document.getElementById('admin-pin-input').focus(), 100);
+        };
+
+        window.closeAdminModal = function() {
+            document.getElementById('admin-modal').classList.add('hidden');
+            isChangingPin = false;
+        };
+
+        window.verifyAdminPin = async function(e) {
+            e.preventDefault();
+            const inputVal = document.getElementById('admin-pin-input').value.trim();
+
+            if (isChangingPin) {
+                if (inputVal.length < 4) {
+                    showToast('PIN minimal 4 karakter.', true);
+                    return;
+                }
+                try {
+                    await setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'mutabaah_settings', 'config'), {
+                        webhookUrl: appData.webhookUrl,
+                        adminPin: inputVal
+                    });
+                    closeAdminModal();
+                    showToast('PIN Admin berhasil diperbarui!');
+                } catch (err) {
+                    console.error(err);
+                    showToast('Gagal mengubah PIN Admin.', true);
+                }
+                return;
+            }
+
+            if (inputVal === appData.adminPin) {
+                isAdmin = true;
+                updateAdminUI();
+                closeAdminModal();
+                showToast('Berhasil masuk sebagai Admin!');
+            } else {
+                showToast('PIN Admin salah!', true);
+            }
+        };
+
+        window.logoutAdmin = function() {
+            isAdmin = false;
+            updateAdminUI();
+            showToast('Keluar dari Mode Admin.');
+        };
+
+        function updateAdminUI() {
+            const badge = document.getElementById('admin-status-badge');
+            const btnLogin = document.getElementById('btn-toggle-admin');
+            const btnLogout = document.getElementById('btn-logout-admin');
+            const adminPanel = document.getElementById('admin-controls-panel');
+            const colAction = document.getElementById('col-admin-action');
+
+            if (isAdmin) {
+                badge.className = 'text-[11px] bg-emerald-100 text-emerald-800 px-2.5 py-0.5 rounded-full font-semibold flex items-center gap-1';
+                badge.innerHTML = '<i data-lucide="shield-check" class="w-3 h-3"></i> Mode Admin';
+                btnLogin.classList.add('hidden');
+                btnLogout.classList.remove('hidden');
+                adminPanel.classList.remove('hidden');
+                colAction.classList.remove('hidden');
+            } else {
+                badge.className = 'text-[11px] bg-slate-100 text-slate-600 px-2.5 py-0.5 rounded-full font-semibold flex items-center gap-1';
+                badge.innerHTML = '<i data-lucide="lock" class="w-3 h-3"></i> Mode Lihat (Anggota)';
+                btnLogin.classList.remove('hidden');
+                btnLogout.classList.add('hidden');
+                adminPanel.classList.add('hidden');
+                colAction.classList.add('hidden');
+            }
+            renderMemberTable();
+            lucide.createIcons();
+        }
+
+        window.addMember = async function(e) {
+            e.preventDefault();
+            if (!isAdmin) {
+                showToast('Akses ditolak! Hanya Admin yang dapat menambah anggota.', true);
+                return;
+            }
+            if (!currentUser || !db) return;
+
+            const nameInput = document.getElementById('new-member-name');
+            const roleInput = document.getElementById('new-member-role');
+            
+            const name = nameInput.value.trim();
+            const role = roleInput.value.trim() || 'Anggota';
+            if (!name) return;
+
+            const newId = 'm_' + Date.now();
+            try {
+                await setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'mutabaah_members', newId), {
+                    name,
+                    role
+                });
+                nameInput.value = '';
+                roleInput.value = '';
+                showToast(`Anggota "${name}" ditambahkan ke cloud!`);
+            } catch (err) {
+                console.error(err);
+                showToast('Gagal menambahkan anggota.', true);
+            }
+        };
+
+        window.deleteMember = async function(id) {
+            if (!isAdmin) {
+                showToast('Akses ditolak! Hanya Admin yang dapat menghapus anggota.', true);
+                return;
+            }
+            if (!currentUser || !db) return;
+            if (appData.members.length <= 1) {
+                showToast('Minimal harus ada 1 anggota dalam kelompok.', true);
+                return;
+            }
+            try {
+                await deleteDoc(doc(db, 'artifacts', appId, 'public', 'data', 'mutabaah_members', id));
+                showToast('Anggota berhasil dihapus.');
+            } catch (err) {
+                console.error(err);
+                showToast('Gagal menghapus anggota.', true);
+            }
+        };
+
+        function renderMemberTable() {
+            const tbody = document.getElementById('member-list-body');
+            tbody.innerHTML = appData.members.map((m, idx) => {
+                const count = appData.reports.filter(r => r.memberId === m.id).length;
+                const actionCell = isAdmin ? `
+                    <td class="py-3 px-4 text-right">
+                        <button onclick="deleteMember('${m.id}')" class="text-rose-500 hover:text-rose-700 hover:bg-rose-50 p-1.5 rounded-lg transition-colors" title="Hapus Anggota">
+                            <i data-lucide="trash-2" class="w-4 h-4"></i>
+                        </button>
+                    </td>
+                ` : '';
+                return `
+                    <tr class="hover:bg-slate-50 transition-colors">
+                        <td class="py-3 px-4 text-slate-400 font-medium">${idx + 1}</td>
+                        <td class="py-3 px-4 font-semibold text-slate-800">${m.name}</td>
+                        <td class="py-3 px-4">
+                            <span class="bg-emerald-50 text-emerald-700 text-xs font-medium px-2.5 py-1 rounded-full border border-emerald-200">
+                                ${m.role}
+                            </span>
+                        </td>
+                        <td class="py-3 px-4 text-center font-medium text-slate-600">${count} hari</td>
+                        ${actionCell}
+                    </tr>
+                `;
+            }).join('');
+            lucide.createIcons();
+        }
+
+        // 8. FITUR EKSPOR CSV & INTEGRASI GOOGLE SHEETS
+        window.exportToCSV = function() {
+            const selectedMonth = document.getElementById('filter-month').value;
+            const monthReports = appData.reports
+                .filter(r => r.date && r.date.startsWith(selectedMonth))
+                .sort((a, b) => a.date.localeCompare(b.date));
+
+            if (monthReports.length === 0) {
+                showToast('Tidak ada data laporan pada bulan terpilih untuk diekspor.', true);
+                return;
+            }
+
+            const headers = ['Tanggal', 'Nama Anggota', 'Peran', 'Total Skor', 'Halaman Tilawah', ...HABITS.map(h => h.label.split('(')[0].trim()), 'Catatan'];
+            const rows = monthReports.map(r => {
+                const member = appData.members.find(m => m.id === r.memberId) || { name: 'Unknown', role: '-' };
+                const habitCols = HABITS.map(h => (r.habits && r.habits[h.id]) ? 'Ya' : 'Tidak');
+                return [
+                    r.date,
+                    `"${member.name}"`,
+                    `"${member.role}"`,
+                    r.score || 0,
+                    r.pages || 0,
+                    ...habitCols,
+                    `"${(r.notes || '').replace(/"/g, '""')}"`
+                ].join(',');
+            });
+
+            const csvContent = "data:text/csv;charset=utf-8,\uFEFF" + [headers.join(','), ...rows].join('\n');
+            const encodedUri = encodeURI(csvContent);
+            const link = document.createElement("a");
+            link.setAttribute("href", encodedUri);
+            link.setAttribute("download", `Laporan_Mutabaah_${selectedMonth}.csv`);
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+
+            showToast(`File CSV bulan ${selectedMonth} berhasil diunduh!`);
+        };
+
+        window.saveWebhookUrl = async function(e) {
+            e.preventDefault();
+            if (!currentUser || !db) return;
+            const url = document.getElementById('sheets-webhook-url').value.trim();
+            try {
+                await setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'mutabaah_settings', 'config'), {
+                    webhookUrl: url,
+                    adminPin: appData.adminPin
+                });
+                showToast('URL Webhook Google Sheets berhasil disimpan!');
+            } catch (err) {
+                console.error(err);
+                showToast('Gagal menyimpan URL Webhook.', true);
+            }
+        };
+
+        window.copyAppsScript = function() {
+            const codeText = document.getElementById('apps-script-code').textContent;
+            const textArea = document.createElement("textarea");
+            textArea.value = codeText;
+            document.body.appendChild(textArea);
+            textArea.select();
+            document.execCommand("copy");
+            document.body.removeChild(textArea);
+            showToast('Kode Google Apps Script berhasil disalin!');
+        };
+
+        // Utilitas Toast Notifikasi
+        window.showToast = function(msg, isError = false) {
+            const toast = document.getElementById('toast');
+            const icon = document.getElementById('toast-icon');
+            document.getElementById('toast-message').textContent = msg;
+            
+            icon.setAttribute('data-lucide', isError ? 'alert-circle' : 'check-circle-2');
+            icon.className = isError ? 'w-5 h-5 text-rose-400' : 'w-5 h-5 text-emerald-400';
+            lucide.createIcons();
+
+            toast.classList.remove('translate-y-20', 'opacity-0');
+            setTimeout(() => {
+                toast.classList.add('translate-y-20', 'opacity-0');
+            }, 3500);
+        };
+    </script>
+</body>
+</html>
