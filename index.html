@@ -390,46 +390,76 @@
                     </div>
 
                     <form onsubmit="saveWebhookUrl(event)" class="flex flex-col sm:flex-row gap-2">
-                        <input type="text" id="sheets-webhook-url" placeholder="Tempel URL Web App Google Apps Script di sini (https://script.google.com/macros/s/...)" class="flex-1 bg-white border border-slate-300 rounded-xl px-3.5 py-2 text-xs focus:ring-2 focus:ring-emerald-500 focus:outline-none">
-                        <button type="submit" class="bg-slate-800 hover:bg-slate-900 text-white text-xs font-semibold px-4 py-2.5 rounded-xl transition-colors">
-                            Simpan URL Webhook
-                        </button>
+                        <input type="text" id="sheets-webhook-url" placeholder="Tempel URL Web App Google Apps Script di sini (https://script.google.com/macros/s/.../exec)" class="flex-1 bg-white border border-slate-300 rounded-xl px-3.5 py-2 text-xs focus:ring-2 focus:ring-emerald-500 focus:outline-none">
+                        <div class="flex gap-2">
+                            <button type="submit" class="flex-1 sm:flex-none bg-slate-800 hover:bg-slate-900 text-white text-xs font-semibold px-4 py-2.5 rounded-xl transition-colors">
+                                Simpan URL
+                            </button>
+                            <button type="button" onclick="testWebhookConnection()" class="flex-1 sm:flex-none bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold px-4 py-2.5 rounded-xl transition-colors flex items-center justify-center gap-1.5">
+                                <i data-lucide="send" class="w-3.5 h-3.5"></i>
+                                <span>Tes Kirim</span>
+                            </button>
+                        </div>
                     </form>
 
                     <div class="space-y-2 pt-2">
                         <div class="flex justify-between items-center">
-                            <span class="text-xs font-bold text-slate-700">Kode Google Apps Script (Salin & Tempel di Google Sheets Anda):</span>
+                            <span class="text-xs font-bold text-slate-700">Kode Google Apps Script Terbaru (Mendukung POST & GET Otomatis):</span>
                             <button onclick="copyAppsScript()" class="text-xs bg-white border border-slate-300 hover:bg-slate-100 text-slate-700 px-2.5 py-1 rounded-lg font-medium flex items-center gap-1">
                                 <i data-lucide="copy" class="w-3.5 h-3.5"></i> Salin Kode
                             </button>
                         </div>
                         <pre id="apps-script-code" class="bg-slate-900 text-emerald-300 p-3.5 rounded-xl text-[11px] overflow-x-auto leading-relaxed font-mono">function doPost(e) {
-  var sheet = SpreadsheetApp.getActiveSpreadsheet().getActiveSheet();
-  var data = JSON.parse(e.postData.contents);
-  
-  // Buat header otomatis jika baris pertama kosong
-  if (sheet.getLastRow() === 0) {
-    sheet.appendRow(["Waktu Input", "Tanggal Laporan", "Nama Anggota", "Skor", "Halaman Tilawah", "Catatan", "Detail Amalan"]);
+  return handleRequest(e);
+}
+
+function doGet(e) {
+  return handleRequest(e);
+}
+
+function handleRequest(e) {
+  var lock = LockService.getScriptLock();
+  lock.tryLock(10000);
+  try {
+    var sheet = SpreadsheetApp.getActiveSpreadsheet().getSheets()[0];
+    var data = {};
+    
+    if (e && e.postData && e.postData.contents) {
+      data = JSON.parse(e.postData.contents);
+    } else if (e && e.parameter) {
+      data = e.parameter;
+    }
+
+    if (sheet.getLastRow() === 0) {
+      sheet.appendRow(["Waktu Input", "Tanggal Laporan", "Nama Anggota", "Skor", "Halaman Tilawah", "Catatan", "Detail Amalan"]);
+      sheet.getRange(1, 1, 1, 7).setFontWeight("bold").setBackground("#d1fae5");
+    }
+
+    sheet.appendRow([
+      Utilities.formatDate(new Date(), "Asia/Jakarta", "yyyy-MM-dd HH:mm:ss"),
+      data.date || "-",
+      data.memberName || "-",
+      Number(data.score) || 0,
+      Number(data.pages) || 0,
+      data.notes || "-",
+      data.habitsSummary || "-"
+    ]);
+
+    return ContentService.createTextOutput(JSON.stringify({status: "success"}))
+      .setMimeType(ContentService.MimeType.JSON);
+  } catch (err) {
+    return ContentService.createTextOutput(JSON.stringify({status: "error", message: err.toString()}))
+      .setMimeType(ContentService.MimeType.JSON);
+  } finally {
+    lock.releaseLock();
   }
-  
-  sheet.appendRow([
-    new Date(),
-    data.date,
-    data.memberName,
-    data.score,
-    data.pages,
-    data.notes,
-    data.habitsSummary
-  ]);
-  
-  return ContentService.createTextOutput(JSON.stringify({status: "success"})).setMimeType(ContentService.MimeType.JSON);
 }</pre>
                         <ol class="text-xs text-slate-600 list-decimal list-inside space-y-1 pt-1">
                             <li>Buka Google Sheets baru, klik menu <strong>Ekstensi (Extensions) &rarr; Apps Script</strong>.</li>
-                            <li>Hapus kode lama, tempel kode di atas, lalu klik ikon <strong>Simpan (Save)</strong>.</li>
-                            <li>Klik <strong>Terapkan (Deploy) &rarr; Deployment baru &rarr; Aplikasi Web (Web App)</strong>.</li>
-                            <li>Pada bagian <em>Yang memiliki akses (Who has access)</em>, pilih <strong>Siapa saja (Anyone)</strong>, lalu klik Terapkan.</li>
-                            <li>Salin <strong>URL Aplikasi Web</strong> yang muncul dan tempelkan pada kolom di atas.</li>
+                            <li>Hapus semua kode lama, tempel kode baru di atas, lalu klik ikon <strong>Simpan (Save)</strong>.</li>
+                            <li>Klik <strong>Terapkan (Deploy) &rarr; Kelola deployment (Manage deployments)</strong> (atau <em>Deployment baru</em> jika baru pertama kali).</li>
+                            <li>Jika memperbarui kode lama, klik ikon pensil (Edit) &rarr; pilih versi <strong>Versi baru (New version)</strong> &rarr; pastikan <em>Yang memiliki akses</em> adalah <strong>Siapa saja (Anyone)</strong> &rarr; klik <strong>Terapkan (Deploy)</strong>.</li>
+                            <li>Salin <strong>URL Aplikasi Web</strong> (pastikan berakhiran <code>/exec</code>), tempel di kolom atas, lalu klik <strong>Simpan URL</strong> dan coba tombol <strong>Tes Kirim</strong>.</li>
                         </ol>
                     </div>
                 </div>
@@ -794,19 +824,14 @@
 
                 // Kirim otomatis ke Google Sheets jika Webhook URL sudah dikonfigurasi
                 if (appData.webhookUrl) {
-                    fetch(appData.webhookUrl, {
-                        method: 'POST',
-                        mode: 'no-cors',
-                        headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify({
-                            date,
-                            memberName,
-                            score,
-                            pages,
-                            notes,
-                            habitsSummary: completedLabels.join(', ')
-                        })
-                    }).catch(err => console.warn('Webhook sync warning:', err));
+                    sendToGoogleSheets({
+                        date,
+                        memberName,
+                        score,
+                        pages,
+                        notes,
+                        habitsSummary: completedLabels.join(', ')
+                    });
                 }
 
                 showToast(`Laporan ${memberName} (${date}) tersimpan! Skor: ${score}`);
@@ -818,6 +843,25 @@
                 btn.classList.remove('opacity-70');
             }
         };
+
+        // Fungsi pengiriman optimal ke Google Apps Script (menggunakan text/plain agar bebas blokir CORS)
+        async function sendToGoogleSheets(payload) {
+            if (!appData.webhookUrl) return;
+            try {
+                await fetch(appData.webhookUrl, {
+                    method: 'POST',
+                    mode: 'no-cors',
+                    headers: {
+                        'Content-Type': 'text/plain;charset=utf-8'
+                    },
+                    body: JSON.stringify(payload)
+                });
+            } catch (err) {
+                console.warn('POST gagal, mencoba jalur cadangan GET:', err);
+                const params = new URLSearchParams(payload).toString();
+                fetch(`${appData.webhookUrl}?${params}`, { mode: 'no-cors' }).catch(() => {});
+            }
+        }
 
         // 6. LOGIKA DASHBOARD & GRAFIK BULANAN (CHART.JS)
         window.renderDashboard = function() {
@@ -1213,6 +1257,11 @@
                 return;
             }
 
+            if (url && url.endsWith('/dev')) {
+                showToast('Perhatian: Gunakan URL Web App yang berakhiran /exec, bukan /dev!', true);
+                return;
+            }
+
             appData.webhookUrl = url;
             showToast(url ? 'URL Webhook Google Sheets berhasil disimpan!' : 'URL Webhook dikosongkan.');
 
@@ -1226,6 +1275,36 @@
                     console.error('Sync webhook error:', err);
                 }
             }
+        };
+
+        window.testWebhookConnection = async function() {
+            const urlInput = document.getElementById('sheets-webhook-url');
+            const url = urlInput ? urlInput.value.trim() : appData.webhookUrl;
+
+            if (!url) {
+                showToast('Masukkan dan simpan URL Webhook terlebih dahulu!', true);
+                return;
+            }
+            if (url.endsWith('/dev')) {
+                showToast('URL berakhiran /dev tidak bisa menerima data eksternal. Gunakan URL /exec.', true);
+                return;
+            }
+
+            appData.webhookUrl = url;
+            showToast('Mengirim data tes ke Google Sheets...');
+
+            await sendToGoogleSheets({
+                date: new Date().toISOString().split('T')[0],
+                memberName: 'TES KONEKSI SISTEM',
+                score: 100,
+                pages: 4,
+                notes: 'Uji coba koneksi Google Sheets berhasil',
+                habitsSummary: 'Sholat 5 Waktu, Tilawah, Dzikir'
+            });
+
+            setTimeout(() => {
+                showToast('Data tes terkirim! Silakan cek baris baru di Google Sheets Anda.');
+            }, 800);
         };
 
         window.copyAppsScript = function() {
