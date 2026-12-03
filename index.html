@@ -422,77 +422,23 @@ function handleRequest(e) {
   lock.tryLock(10000);
   try {
     var sheet = SpreadsheetApp.getActiveSpreadsheet().getSheets()[0];
-    var data = {};
-    
-    if (e && e.postData && e.postData.contents) {
-      data = JSON.parse(e.postData.contents);
-    } else if (e && e.parameter) {
-      data = e.parameter;
-    }
+        // 2. INISIALISASI CLOUD STORAGE & KONFIGURASI GITHUB
+        // =========================================================================
+        // PENGATURAN UTAMA (TEMPEL URL WEBHOOK GOOGLE SHEETS ANDA DI BAWAH INI)
+        // Contoh: 'https://script.google.com/macros/s/AKfycbx.../exec'
+        // =========================================================================
+        const DEFAULT_WEBHOOK_URL = ''; 
+        const DEFAULT_ADMIN_PIN = '1234';
 
-    if (sheet.getLastRow() === 0) {
-      sheet.appendRow(["Waktu Input", "Tanggal Laporan", "Nama Anggota", "Skor", "Halaman Tilawah", "Catatan", "Detail Amalan"]);
-      sheet.getRange(1, 1, 1, 7).setFontWeight("bold").setBackground("#d1fae5");
-    }
-
-    sheet.appendRow([
-      Utilities.formatDate(new Date(), "Asia/Jakarta", "yyyy-MM-dd HH:mm:ss"),
-      data.date || "-",
-      data.memberName || "-",
-      Number(data.score) || 0,
-      Number(data.pages) || 0,
-      data.notes || "-",
-      data.habitsSummary || "-"
-    ]);
-
-    return ContentService.createTextOutput(JSON.stringify({status: "success"}))
-      .setMimeType(ContentService.MimeType.JSON);
-  } catch (err) {
-    return ContentService.createTextOutput(JSON.stringify({status: "error", message: err.toString()}))
-      .setMimeType(ContentService.MimeType.JSON);
-  } finally {
-    lock.releaseLock();
-  }
-}</pre>
-                        <ol class="text-xs text-slate-600 list-decimal list-inside space-y-1 pt-1">
-                            <li>Buka Google Sheets baru, klik menu <strong>Ekstensi (Extensions) &rarr; Apps Script</strong>.</li>
-                            <li>Hapus semua kode lama, tempel kode baru di atas, lalu klik ikon <strong>Simpan (Save)</strong>.</li>
-                            <li>Klik <strong>Terapkan (Deploy) &rarr; Kelola deployment (Manage deployments)</strong> (atau <em>Deployment baru</em> jika baru pertama kali).</li>
-                            <li>Jika memperbarui kode lama, klik ikon pensil (Edit) &rarr; pilih versi <strong>Versi baru (New version)</strong> &rarr; pastikan <em>Yang memiliki akses</em> adalah <strong>Siapa saja (Anyone)</strong> &rarr; klik <strong>Terapkan (Deploy)</strong>.</li>
-                            <li>Salin <strong>URL Aplikasi Web</strong> (pastikan berakhiran <code>/exec</code>), tempel di kolom atas, lalu klik <strong>Simpan URL</strong> dan coba tombol <strong>Tes Kirim</strong>.</li>
-                        </ol>
-                    </div>
-                </div>
-            </div>
-        </section>
-
-    </main>
-
-    <footer class="bg-white border-t border-slate-200 py-4 mt-auto">
-        <div class="max-w-6xl mx-auto px-4 text-center text-xs text-slate-400 flex flex-col sm:flex-row justify-between items-center gap-2">
-            <span>Aplikasi Mutaba'ah Yaumiyah Kelompok Pengajian • Sinkronisasi Cloud Aktif</span>
-            <span id="user-session-id" class="font-mono text-[10px] text-slate-400">Menghubungkan...</span>
-        </div>
-    </footer>
-
-    <!-- LOGIKA JAVASCRIPT APLIKASI DENGAN PENYIMPANAN CLOUD REAL-TIME -->
-    <script type="module">
-        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
-        import { getAuth, signInAnonymously, signInWithCustomToken, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
-        import { getFirestore, doc, setDoc, deleteDoc, onSnapshot, collection } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
-
-        // 1. KONFIGURASI DAFTAR AMALAN HARIAN (Total = 100 Poin)
-        const HABITS = [
-            { id: 'sholat_jamaah', label: 'Sholat Fardhu 5 Waktu (Berjamaah / Awal Waktu)', points: 25, icon: 'moon' },
-            { id: 'tilawah', label: 'Tilawah Al-Qur\'an Harian (Min. 1 Lembar/Hari)', points: 20, icon: 'book-open' },
-            { id: 'tahajud', label: 'Sholat Malam / Qiyamul Lail (Tahajud & Witir)', points: 15, icon: 'sparkles' },
-            { id: 'dhuha', label: 'Sholat Sunnah Dhuha', points: 10, icon: 'sun' },
-            { id: 'dzikir', label: 'Dzikir Pagi & Petang (Al-Ma\'tsurat)', points: 15, icon: 'heart' },
-            { id: 'sedekah', label: 'Infaq / Sedekah Harian (Subuh / Umum)', points: 10, icon: 'coins' },
-            { id: 'kajian', label: 'Murojaah Hafalan / Membaca Buku Islam', points: 5, icon: 'bookmark' }
+        // Daftar Anggota Bawaan (Ubah sesuai nama anggota kelompok Anda jika di-host di GitHub)
+        const DEFAULT_MEMBERS = [
+            { id: 'm1', name: 'Ustadz Ahmad Fauzi', role: 'Pembina / Ketua' },
+            { id: 'm2', name: 'Budi Santoso', role: 'Anggota' },
+            { id: 'm3', name: 'Rizky Ramadhan', role: 'Sekretaris' },
+            { id: 'm4', name: 'Hendra Wijaya', role: 'Anggota' },
+            { id: 'm5', name: 'Fajar Nugroho', role: 'Bendahara' }
         ];
 
-        // 2. INISIALISASI CLOUD STORAGE
         const appId = typeof __app_id !== 'undefined' ? __app_id : 'default-mutabaah-app';
         const firebaseConfig = typeof __firebase_config !== 'undefined' ? JSON.parse(__firebase_config) : null;
 
@@ -504,7 +450,7 @@ function handleRequest(e) {
             members: [],
             reports: [],
             webhookUrl: 'https://script.google.com/macros/s/AKfycbxNIR5gzDWfvhj0PNRN4mej8rTnupnf50HJZa64f6YygMID4a4gujkvmaUCh7MvctTG/exec',
-            adminPin: '1234'
+            adminPin: 1234
         };
 
         let isAdmin = false;
@@ -514,6 +460,35 @@ function handleRequest(e) {
         let comparisonChartInstance = null;
         let habitChartInstance = null;
 
+        // Helper penyimpanan lokal (untuk mode mandiri / GitHub Pages)
+        function saveLocalCache() {
+            if (!firebaseConfig) {
+                try {
+                    localStorage.setItem('mutabaah_upa_cache_v1', JSON.stringify(appData));
+                } catch (e) { /* abaikan jika diblokir */ }
+            }
+        }
+
+        function loadLocalCache() {
+            try {
+                const raw = localStorage.getItem('mutabaah_upa_cache_v1');
+                if (raw) {
+                    const parsed = JSON.parse(raw);
+                    if (Array.isArray(parsed.members) && parsed.members.length > 0) appData.members = parsed.members;
+                    if (Array.isArray(parsed.reports)) appData.reports = parsed.reports;
+                    if (parsed.adminPin) appData.adminPin = parsed.adminPin;
+                    // Prioritaskan DEFAULT_WEBHOOK_URL jika sudah ditanam di kode
+                    if (DEFAULT_WEBHOOK_URL) {
+                        appData.webhookUrl = DEFAULT_WEBHOOK_URL;
+                    } else if (parsed.webhookUrl) {
+                        appData.webhookUrl = parsed.webhookUrl;
+                    }
+                    return true;
+                }
+            } catch (e) { /* abaikan */ }
+            return false;
+        }
+
         // 3. INISIALISASI SAAT HALAMAN DIMUAT
         window.addEventListener('DOMContentLoaded', async () => {
             lucide.createIcons();
@@ -521,6 +496,12 @@ function handleRequest(e) {
             const today = new Date().toISOString().split('T')[0];
             document.getElementById('input-date').value = today;
             document.getElementById('filter-month').value = today.substring(0, 7);
+
+            // Isi kolom URL Webhook jika sudah dikonfigurasi di DEFAULT_WEBHOOK_URL
+            const webhookInput = document.getElementById('sheets-webhook-url');
+            if (webhookInput && appData.webhookUrl) {
+                webhookInput.value = appData.webhookUrl;
+            }
 
             renderChecklistForm();
 
@@ -549,14 +530,33 @@ function handleRequest(e) {
                     }
                 });
             } else {
-                // Mode mandiri (jika dibuka di luar pratinjau seperti GitHub Pages tanpa config Firebase)
+                // Mode mandiri (saat di-host di GitHub Pages)
                 const badge = document.getElementById('online-badge');
                 if (badge) {
-                    badge.innerHTML = '<span class="w-1.5 h-1.5 rounded-full bg-amber-950"></span> Mode Standar';
-                    badge.className = 'text-xs bg-amber-300 text-amber-950 px-2 py-0.5 rounded-full font-semibold flex items-center gap-1';
+                    if (appData.webhookUrl) {
+                        badge.innerHTML = '<span class="w-1.5 h-1.5 rounded-full bg-emerald-950 animate-pulse"></span> Terhubung Google Sheets';
+                        badge.className = 'text-xs bg-emerald-400 text-emerald-950 px-2 py-0.5 rounded-full font-semibold flex items-center gap-1';
+                    } else {
+                        badge.innerHTML = '<span class="w-1.5 h-1.5 rounded-full bg-amber-950"></span> Siap Hubung Sheets';
+                        badge.className = 'text-xs bg-amber-300 text-amber-950 px-2 py-0.5 rounded-full font-semibold flex items-center gap-1';
+                    }
                 }
-                document.getElementById('user-session-id').textContent = 'Mode Standar (Siap Integrasi Google Sheets)';
-                seedInitialData(true);
+                document.getElementById('user-session-id').textContent = appData.webhookUrl 
+                    ? 'Sinkronisasi Google Sheets Aktif' 
+                    : 'Tempel URL Google Apps Script di tab Google Sheets';
+                
+                const hasCache = loadLocalCache();
+                if (webhookInput && appData.webhookUrl) {
+                    webhookInput.value = appData.webhookUrl;
+                }
+
+                if (hasCache && appData.members.length > 0) {
+                    populateMemberDropdowns();
+                    loadExistingReport();
+                    renderMemberTable();
+                } else {
+                    seedInitialData(true);
+                }
             }
         });
 
@@ -603,7 +603,7 @@ function handleRequest(e) {
             onSnapshot(settingsDoc, (docSnap) => {
                 if (docSnap.exists()) {
                     const data = docSnap.data();
-                    if (data.webhookUrl !== undefined) {
+                    if (data.webhookUrl !== undefined && data.webhookUrl !== '') {
                         appData.webhookUrl = data.webhookUrl;
                         const inputEl = document.getElementById('sheets-webhook-url');
                         if (inputEl) inputEl.value = appData.webhookUrl;
@@ -624,13 +624,7 @@ function handleRequest(e) {
                 return;
             }
 
-            const defaultMembers = [
-                { id: 'm1', name: 'Ustadz Ahmad Fauzi', role: 'Pembina / Ketua' },
-                { id: 'm2', name: 'Budi Santoso', role: 'Anggota' },
-                { id: 'm3', name: 'Rizky Ramadhan', role: 'Sekretaris' },
-                { id: 'm4', name: 'Hendra Wijaya', role: 'Anggota' },
-                { id: 'm5', name: 'Fajar Nugroho', role: 'Bendahara' }
-            ];
+            const defaultMembers = DEFAULT_MEMBERS;
 
             if (currentUser && db) {
                 for (const m of defaultMembers) {
@@ -690,6 +684,7 @@ function handleRequest(e) {
             }
 
             if (!currentUser || !db) {
+                saveLocalCache();
                 loadExistingReport();
                 renderMemberTable();
                 if (!document.getElementById('view-dashboard').classList.contains('hidden')) renderDashboard();
@@ -814,6 +809,7 @@ function handleRequest(e) {
                 const idx = appData.reports.findIndex(r => r.id === reportId);
                 if (idx >= 0) appData.reports[idx] = newRecord;
                 else appData.reports.push(newRecord);
+                saveLocalCache();
 
                 // Simpan ke Cloud jika terhubung
                 if (currentUser && db) {
@@ -1059,6 +1055,7 @@ function handleRequest(e) {
                 }
                 try {
                     appData.adminPin = inputVal;
+                    saveLocalCache();
                     if (currentUser && db) {
                         await setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'mutabaah_settings', 'config'), {
                             webhookUrl: appData.webhookUrl,
@@ -1136,6 +1133,7 @@ function handleRequest(e) {
                 // Langsung perbarui tampilan di layar
                 appData.members.push({ id: newId, name, role });
                 appData.members.sort((a, b) => (a.name || '').localeCompare(b.name || ''));
+                saveLocalCache();
                 populateMemberDropdowns();
                 renderMemberTable();
 
@@ -1167,6 +1165,7 @@ function handleRequest(e) {
             }
             try {
                 appData.members = appData.members.filter(m => m.id !== id);
+                saveLocalCache();
                 populateMemberDropdowns();
                 renderMemberTable();
 
@@ -1263,6 +1262,7 @@ function handleRequest(e) {
             }
 
             appData.webhookUrl = url;
+            saveLocalCache();
             showToast(url ? 'URL Webhook Google Sheets berhasil disimpan!' : 'URL Webhook dikosongkan.');
 
             if (currentUser && db) {
