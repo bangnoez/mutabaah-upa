@@ -3,10 +3,10 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Mutaba'ah Yaumiyah - Laporan Pengajian</title>
+    <title>Mutaba'ah Yaumiyah - UPA </title>
     <!-- Tailwind CSS untuk Desain Responsif & Modern -->
     <script src="https://cdn.tailwindcss.com"></script>
-    <!-- Chart.js untuk Grafik Pemantauan Bulanan -->
+    <!-- Chart.js untuk Grafik Pemntauan Bulanan -->
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <!-- Font Inter & Amiri (untuk sentuhan Islami) -->
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Amiri:wght@700&display=swap" rel="stylesheet">
@@ -38,7 +38,7 @@
                             <span class="w-1.5 h-1.5 rounded-full bg-emerald-950 animate-pulse"></span> Online Cloud
                         </span>
                     </h1>
-                    <p class="text-xs text-emerald-200">Pemantauan Amal & Ibadah Harian Kelompok Pengajian</p>
+                    <p class="text-xs text-emerald-200">Laporan Amal & Ibadah Harian UPA Muhammad AL Fatih</p>
                 </div>
             </div>
             
@@ -518,6 +518,15 @@
                         setupRealtimeListeners();
                     }
                 });
+            } else {
+                // Mode mandiri (jika dibuka di luar pratinjau seperti GitHub Pages tanpa config Firebase)
+                const badge = document.getElementById('online-badge');
+                if (badge) {
+                    badge.innerHTML = '<span class="w-1.5 h-1.5 rounded-full bg-amber-950"></span> Mode Standar';
+                    badge.className = 'text-xs bg-amber-300 text-amber-950 px-2 py-0.5 rounded-full font-semibold flex items-center gap-1';
+                }
+                document.getElementById('user-session-id').textContent = 'Mode Standar (Siap Integrasi Google Sheets)';
+                seedInitialData(true);
             }
         });
 
@@ -559,23 +568,27 @@
                 console.error("Error listening reports:", error);
             });
 
-            // Listener Pengaturan Webhook Google Sheets & PIN Admin
+            // Listener Pengaturan (Webhook URL & PIN Admin)
             const settingsDoc = doc(db, 'artifacts', appId, 'public', 'data', 'mutabaah_settings', 'config');
             onSnapshot(settingsDoc, (docSnap) => {
                 if (docSnap.exists()) {
                     const data = docSnap.data();
-                    appData.webhookUrl = data.webhookUrl || '';
-                    appData.adminPin = data.adminPin || '1234';
-                    document.getElementById('sheets-webhook-url').value = appData.webhookUrl;
+                    if (data.webhookUrl !== undefined) {
+                        appData.webhookUrl = data.webhookUrl;
+                        const inputEl = document.getElementById('sheets-webhook-url');
+                        if (inputEl) inputEl.value = appData.webhookUrl;
+                    }
+                    if (data.adminPin) {
+                        appData.adminPin = data.adminPin;
+                    }
                 }
             }, (error) => {
                 console.error("Error listening settings:", error);
             });
         }
 
-        // Mengisi Data Contoh Awal ke Cloud jika database masih kosong
+        // Mengisi Data Contoh Awal jika database masih kosong
         window.seedInitialData = async function(isAuto = false) {
-            if (!currentUser || !db) return;
             if (!isAuto && !isAdmin) {
                 showToast('Hanya Admin yang dapat mengisi data contoh.', true);
                 return;
@@ -589,11 +602,17 @@
                 { id: 'm5', name: 'Fajar Nugroho', role: 'Bendahara' }
             ];
 
-            for (const m of defaultMembers) {
-                await setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'mutabaah_members', m.id), {
-                    name: m.name,
-                    role: m.role
-                });
+            if (currentUser && db) {
+                for (const m of defaultMembers) {
+                    await setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'mutabaah_members', m.id), {
+                        name: m.name,
+                        role: m.role
+                    });
+                }
+            } else {
+                appData.members = [...defaultMembers];
+                populateMemberDropdowns();
+                renderMemberTable();
             }
 
             const now = new Date();
@@ -620,19 +639,33 @@
 
                     const pages = habitsObj['tilawah'] ? Math.floor(Math.random() * 6) + 2 : 0;
                     const reportId = `${member.id}_${dateStr}`;
-
-                    await setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'mutabaah_reports', reportId), {
+                    const repData = {
+                        id: reportId,
                         memberId: member.id,
                         date: dateStr,
                         habits: habitsObj,
                         pages: pages,
                         notes: '',
                         score: score
-                    });
+                    };
+
+                    if (currentUser && db) {
+                        await setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'mutabaah_reports', reportId), repData);
+                    } else {
+                        const existingIdx = appData.reports.findIndex(r => r.id === reportId);
+                        if (existingIdx >= 0) appData.reports[existingIdx] = repData;
+                        else appData.reports.push(repData);
+                    }
                 }
             }
 
-            if (!isAuto) showToast('Data contoh berhasil ditambahkan ke cloud!');
+            if (!currentUser || !db) {
+                loadExistingReport();
+                renderMemberTable();
+                if (!document.getElementById('view-dashboard').classList.contains('hidden')) renderDashboard();
+            }
+
+            if (!isAuto) showToast('Data contoh berhasil ditambahkan!');
         };
 
         // 4. NAVIGASI TAB
@@ -721,10 +754,6 @@
 
         window.saveReport = async function(e) {
             e.preventDefault();
-            if (!currentUser || !db) {
-                showToast('Sedang menghubungkan ke server, coba sesaat lagi...', true);
-                return;
-            }
 
             const btn = document.getElementById('btn-save-report');
             btn.disabled = true;
@@ -749,10 +778,17 @@
                 });
 
                 const reportId = `${memberId}_${date}`;
-                const newRecord = { memberId, date, habits: habitsObj, pages, notes, score, updatedAt: new Date().toISOString() };
+                const newRecord = { id: reportId, memberId, date, habits: habitsObj, pages, notes, score, updatedAt: new Date().toISOString() };
 
-                // Simpan ke Cloud
-                await setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'mutabaah_reports', reportId), newRecord);
+                // Perbarui state lokal langsung agar responsif
+                const idx = appData.reports.findIndex(r => r.id === reportId);
+                if (idx >= 0) appData.reports[idx] = newRecord;
+                else appData.reports.push(newRecord);
+
+                // Simpan ke Cloud jika terhubung
+                if (currentUser && db) {
+                    await setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'mutabaah_reports', reportId), newRecord);
+                }
 
                 const memberName = appData.members.find(m => m.id === memberId)?.name || 'Anggota';
 
@@ -773,7 +809,7 @@
                     }).catch(err => console.warn('Webhook sync warning:', err));
                 }
 
-                showToast(`Laporan ${memberName} (${date}) tersimpan online! Skor: ${score}`);
+                showToast(`Laporan ${memberName} (${date}) tersimpan! Skor: ${score}`);
             } catch (err) {
                 console.error(err);
                 showToast('Gagal menyimpan laporan.', true);
@@ -978,15 +1014,19 @@
                     return;
                 }
                 try {
-                    await setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'mutabaah_settings', 'config'), {
-                        webhookUrl: appData.webhookUrl,
-                        adminPin: inputVal
-                    });
+                    appData.adminPin = inputVal;
+                    if (currentUser && db) {
+                        await setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'mutabaah_settings', 'config'), {
+                            webhookUrl: appData.webhookUrl,
+                            adminPin: inputVal
+                        });
+                    }
                     closeAdminModal();
                     showToast('PIN Admin berhasil diperbarui!');
                 } catch (err) {
                     console.error(err);
-                    showToast('Gagal mengubah PIN Admin.', true);
+                    showToast('Gagal menyinkronkan PIN ke cloud, tersimpan di sesi ini.', true);
+                    closeAdminModal();
                 }
                 return;
             }
@@ -1039,7 +1079,6 @@
                 showToast('Akses ditolak! Hanya Admin yang dapat menambah anggota.', true);
                 return;
             }
-            if (!currentUser || !db) return;
 
             const nameInput = document.getElementById('new-member-name');
             const roleInput = document.getElementById('new-member-role');
@@ -1050,16 +1089,26 @@
 
             const newId = 'm_' + Date.now();
             try {
-                await setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'mutabaah_members', newId), {
-                    name,
-                    role
-                });
+                // Langsung perbarui tampilan di layar
+                appData.members.push({ id: newId, name, role });
+                appData.members.sort((a, b) => (a.name || '').localeCompare(b.name || ''));
+                populateMemberDropdowns();
+                renderMemberTable();
+
                 nameInput.value = '';
                 roleInput.value = '';
-                showToast(`Anggota "${name}" ditambahkan ke cloud!`);
+
+                // Simpan ke Cloud jika terhubung
+                if (currentUser && db) {
+                    await setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'mutabaah_members', newId), {
+                        name,
+                        role
+                    });
+                }
+                showToast(`Anggota "${name}" berhasil ditambahkan!`);
             } catch (err) {
                 console.error(err);
-                showToast('Gagal menambahkan anggota.', true);
+                showToast('Anggota ditambahkan secara lokal, gagal sinkron ke cloud.', true);
             }
         };
 
@@ -1068,17 +1117,22 @@
                 showToast('Akses ditolak! Hanya Admin yang dapat menghapus anggota.', true);
                 return;
             }
-            if (!currentUser || !db) return;
             if (appData.members.length <= 1) {
                 showToast('Minimal harus ada 1 anggota dalam kelompok.', true);
                 return;
             }
             try {
-                await deleteDoc(doc(db, 'artifacts', appId, 'public', 'data', 'mutabaah_members', id));
+                appData.members = appData.members.filter(m => m.id !== id);
+                populateMemberDropdowns();
+                renderMemberTable();
+
+                if (currentUser && db) {
+                    await deleteDoc(doc(db, 'artifacts', appId, 'public', 'data', 'mutabaah_members', id));
+                }
                 showToast('Anggota berhasil dihapus.');
             } catch (err) {
                 console.error(err);
-                showToast('Gagal menghapus anggota.', true);
+                showToast('Gagal menghapus anggota dari cloud.', true);
             }
         };
 
@@ -1151,17 +1205,19 @@
 
         window.saveWebhookUrl = async function(e) {
             e.preventDefault();
-            if (!currentUser || !db) return;
             const url = document.getElementById('sheets-webhook-url').value.trim();
             try {
-                await setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'mutabaah_settings', 'config'), {
-                    webhookUrl: url,
-                    adminPin: appData.adminPin
-                });
+                appData.webhookUrl = url;
+                if (currentUser && db) {
+                    await setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'mutabaah_settings', 'config'), {
+                        webhookUrl: url,
+                        adminPin: appData.adminPin
+                    });
+                }
                 showToast('URL Webhook Google Sheets berhasil disimpan!');
             } catch (err) {
                 console.error(err);
-                showToast('Gagal menyimpan URL Webhook.', true);
+                showToast('URL disimpan di sesi ini, gagal sinkron ke cloud.', true);
             }
         };
 
