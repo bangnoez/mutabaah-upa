@@ -422,6 +422,70 @@ function handleRequest(e) {
   lock.tryLock(10000);
   try {
     var sheet = SpreadsheetApp.getActiveSpreadsheet().getSheets()[0];
+    var data = {};
+    
+    if (e &amp;&amp; e.postData &amp;&amp; e.postData.contents) {
+      data = JSON.parse(e.postData.contents);
+    } else if (e &amp;&amp; e.parameter) {
+      data = e.parameter;
+    }
+
+    if (sheet.getLastRow() === 0) {
+      sheet.appendRow(["Waktu Input", "Tanggal Laporan", "Nama Anggota", "Skor", "Halaman Tilawah", "Catatan", "Detail Amalan"]);
+      sheet.getRange(1, 1, 1, 7).setFontWeight("bold").setBackground("#d1fae5");
+    }
+
+    sheet.appendRow([
+      Utilities.formatDate(new Date(), "Asia/Jakarta", "yyyy-MM-dd HH:mm:ss"),
+      data.date || "-",
+      data.memberName || "-",
+      Number(data.score) || 0,
+      Number(data.pages) || 0,
+      data.notes || "-",
+      data.habitsSummary || "-"
+    ]);
+
+    return ContentService.createTextOutput(JSON.stringify({status: "success"}))
+      .setMimeType(ContentService.MimeType.JSON);
+  } catch (err) {
+    return ContentService.createTextOutput(JSON.stringify({status: "error", message: err.toString()}))
+      .setMimeType(ContentService.MimeType.JSON);
+  } finally {
+    lock.releaseLock();
+  }
+}</pre>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- Footer -->
+    <footer class="bg-white border-t border-slate-200 py-4 text-center text-xs text-slate-400">
+        <p>Aplikasi Mutaba'ah Yaumiyah Kelompok Pengajian &bull; <span id="user-session-id">Menghubungkan...</span></p>
+    </footer>
+
+    <!-- ========================================== -->
+    <!-- JAVASCRIPT & FIREBASE REAL-TIME LOGIKA     -->
+    <!-- ========================================== -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously, signInWithCustomToken, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, collection, doc, setDoc, deleteDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        // 1. KONFIGURASI ITEM AMALAN HARIAN (Total = 100 Poin)
+        const HABITS = [
+            { id: 'sholat_wajib', label: 'Sholat Wajib 5 Waktu (Tepat Waktu)', points: 25, icon: 'sun' },
+            { id: 'tilawah', label: 'Tilawah Al-Qur\'an Harian', points: 20, icon: 'book-open' },
+            { id: 'tahajud', label: 'Qiyamullail / Sholat Tahajud', points: 15, icon: 'moon' },
+            { id: 'dhuha', label: 'Sholat Sunnah Dhuha', points: 10, icon: 'sunrise' },
+            { id: 'dzikir', label: 'Dzikir Pagi & Petang (Al-Ma\'tsurat)', points: 10, icon: 'sparkles' },
+            { id: 'rawatib', label: 'Sholat Sunnah Rawatib', points: 10, icon: 'layers' },
+            { id: 'sedekah', label: 'Infaq / Sedekah Harian', points: 5, icon: 'heart-handshake' },
+            { id: 'istighfar', label: 'Istighfar & Shalawat (Min. 100x)', points: 5, icon: 'repeat' }
+        ];
+
         // 2. INISIALISASI CLOUD STORAGE & KONFIGURASI GITHUB
         // =========================================================================
         // PENGATURAN UTAMA (TEMPEL URL WEBHOOK GOOGLE SHEETS ANDA DI BAWAH INI)
