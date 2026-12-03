@@ -427,7 +427,7 @@ function handleRequest(e) {
         // PENGATURAN UTAMA (TEMPEL URL WEBHOOK GOOGLE SHEETS ANDA DI BAWAH INI)
         // Contoh: 'https://script.google.com/macros/s/AKfycbx.../exec'
         // =========================================================================
-        const DEFAULT_WEBHOOK_URL = ''; 
+        const DEFAULT_WEBHOOK_URL = 'https://script.google.com/macros/s/AKfycbxNIR5gzDWfvhj0PNRN4mej8rTnupnf50HJZa64f6YygMID4a4gujkvmaUCh7MvctTG/exec'; 
         const DEFAULT_ADMIN_PIN = '1234';
 
         // Daftar Anggota Bawaan (Ubah sesuai nama anggota kelompok Anda jika di-host di GitHub)
@@ -449,8 +449,8 @@ function handleRequest(e) {
         let appData = {
             members: [],
             reports: [],
-            webhookUrl: 'https://script.google.com/macros/s/AKfycbxNIR5gzDWfvhj0PNRN4mej8rTnupnf50HJZa64f6YygMID4a4gujkvmaUCh7MvctTG/exec',
-            adminPin: 1234
+            webhookUrl: DEFAULT_WEBHOOK_URL,
+            adminPin: DEFAULT_ADMIN_PIN
         };
 
         let isAdmin = false;
