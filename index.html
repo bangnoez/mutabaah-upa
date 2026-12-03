@@ -390,7 +390,7 @@
                     </div>
 
                     <form onsubmit="saveWebhookUrl(event)" class="flex flex-col sm:flex-row gap-2">
-                        <input type="url" id="sheets-webhook-url" placeholder="Tempel URL Web App Google Apps Script di sini (https://script.google.com/macros/s/...)" class="flex-1 bg-white border border-slate-300 rounded-xl px-3.5 py-2 text-xs focus:ring-2 focus:ring-emerald-500 focus:outline-none">
+                        <input type="text" id="sheets-webhook-url" placeholder="Tempel URL Web App Google Apps Script di sini (https://script.google.com/macros/s/...)" class="flex-1 bg-white border border-slate-300 rounded-xl px-3.5 py-2 text-xs focus:ring-2 focus:ring-emerald-500 focus:outline-none">
                         <button type="submit" class="bg-slate-800 hover:bg-slate-900 text-white text-xs font-semibold px-4 py-2.5 rounded-xl transition-colors">
                             Simpan URL Webhook
                         </button>
@@ -1205,19 +1205,26 @@
 
         window.saveWebhookUrl = async function(e) {
             e.preventDefault();
-            const url = document.getElementById('sheets-webhook-url').value.trim();
-            try {
-                appData.webhookUrl = url;
-                if (currentUser && db) {
+            const urlInput = document.getElementById('sheets-webhook-url');
+            const url = urlInput ? urlInput.value.trim() : '';
+
+            if (url && !url.startsWith('http://') && !url.startsWith('https://')) {
+                showToast('URL harus diawali dengan https://', true);
+                return;
+            }
+
+            appData.webhookUrl = url;
+            showToast(url ? 'URL Webhook Google Sheets berhasil disimpan!' : 'URL Webhook dikosongkan.');
+
+            if (currentUser && db) {
+                try {
                     await setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'mutabaah_settings', 'config'), {
                         webhookUrl: url,
                         adminPin: appData.adminPin
                     });
+                } catch (err) {
+                    console.error('Sync webhook error:', err);
                 }
-                showToast('URL Webhook Google Sheets berhasil disimpan!');
-            } catch (err) {
-                console.error(err);
-                showToast('URL disimpan di sesi ini, gagal sinkron ke cloud.', true);
             }
         };
 
