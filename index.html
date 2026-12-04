@@ -554,13 +554,12 @@ function handleRequest(e) {
 
         // 1. KONFIGURASI ITEM AMALAN HARIAN (Total = 100 Poin)
         const HABITS = [
-            { id: 'sholat_wajib', label: 'Sholat Wajib 5 Waktu (Tepat Waktu)', points: 25, icon: 'sun' },
+            { id: 'sholat_wajib', label: 'Sholat Wajib 5 Waktu (Berjamaah di Masjid)', points: 25, icon: 'sun' },
             { id: 'tilawah', label: 'Tilawah Al-Qur\'an Harian', points: 20, icon: 'book-open' },
             { id: 'tahajud', label: 'Qiyamullail / Sholat Tahajud', points: 15, icon: 'moon' },
             { id: 'dhuha', label: 'Sholat Sunnah Dhuha', points: 10, icon: 'sunrise' },
-            { id: 'dzikir', label: 'Dzikir Pagi & Petang (Al-Ma\'tsurat)', points: 10, icon: 'sparkles' },
-            { id: 'rawatib', label: 'Sholat Sunnah Rawatib', points: 10, icon: 'layers' },
-            { id: 'sedekah', label: 'Infaq / Sedekah Harian', points: 5, icon: 'heart-handshake' },
+            { id: 'dzikir', label: 'Membaca Buku (Min 1 Halaman)', points: 10, icon: 'book-pile' },
+            { id: 'rawatib', label: 'Puasa Sunnah ', points: 10, icon: 'no-food/no-drink' },
             { id: 'istighfar', label: 'Istighfar & Shalawat (Min. 100x)', points: 5, icon: 'repeat' }
         ];
 
@@ -570,7 +569,7 @@ function handleRequest(e) {
         // Contoh: 'https://script.google.com/macros/s/AKfycbx.../exec'
         // =========================================================================
         const DEFAULT_WEBHOOK_URL = 'https://script.google.com/macros/s/AKfycbxNIR5gzDWfvhj0PNRN4mej8rTnupnf50HJZa64f6YygMID4a4gujkvmaUCh7MvctTG/exec'; 
-        const DEFAULT_ADMIN_PIN = '12345678';
+        const DEFAULT_ADMIN_PIN = '1234';
 
         // Daftar Anggota Bawaan (Ubah sesuai nama anggota kelompok Anda jika di-host di GitHub)
         const DEFAULT_MEMBERS = [
