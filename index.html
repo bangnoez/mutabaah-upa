@@ -569,8 +569,8 @@ function handleRequest(e) {
         // PENGATURAN UTAMA (TEMPEL URL WEBHOOK GOOGLE SHEETS ANDA DI BAWAH INI)
         // Contoh: 'https://script.google.com/macros/s/AKfycbx.../exec'
         // =========================================================================
-        const DEFAULT_WEBHOOK_URL = 'https://script.google.com/macros/s/AKfycbzMPSy4YPUZ6BCE22yB6FxjucZO631n4EaQFMrISnh5OwmJAKokytr9gqby2CZU6KXx/exec'; 
-        const DEFAULT_ADMIN_PIN = '1234';
+        const DEFAULT_WEBHOOK_URL = 'https://script.google.com/macros/s/AKfycbxNIR5gzDWfvhj0PNRN4mej8rTnupnf50HJZa64f6YygMID4a4gujkvmaUCh7MvctTG/exec'; 
+        const DEFAULT_ADMIN_PIN = '12345678';
 
         // Daftar Anggota Bawaan (Ubah sesuai nama anggota kelompok Anda jika di-host di GitHub)
         const DEFAULT_MEMBERS = [
@@ -1578,13 +1578,15 @@ function handleRequest(e) {
             const icon = document.getElementById('toast-icon');
             document.getElementById('toast-message').textContent = msg;
             
-            icon.setAttribute('data-lucide', isError ? 'alert-circle' : 'check-circle-2');
-            icon.className = isError ? 'w-5 h-5 text-rose-400' : 'w-5 h-5 text-emerald-400';
+            if (icon) {
+                icon.setAttribute('data-lucide', isError ? 'alert-circle' : 'check-circle-2');
+                icon.setAttribute('class', isError ? 'w-5 h-5 text-rose-400 shrink-0' : 'w-5 h-5 text-emerald-400 shrink-0');
+            }
             lucide.createIcons();
 
-            toast.classList.remove('translate-y-20', 'opacity-0');
+            toast.classList.remove('translate-y-24', 'opacity-0');
             setTimeout(() => {
-                toast.classList.add('translate-y-20', 'opacity-0');
+                toast.classList.add('translate-y-24', 'opacity-0');
             }, 3500);
         };
     </script>
