@@ -476,16 +476,16 @@
 
                     <div class="space-y-2 pt-2">
                         <div class="flex justify-between items-center">
-                            <span class="text-xs font-bold text-slate-700">Kode Google Apps Script Terbaru (Mendukung POST & GET Otomatis):</span>
+                            <span class="text-xs font-bold text-slate-700">Kode Google Apps Script (Salin & Tempel di Ekstensi &rarr; Apps Script):</span>
                             <button onclick="copyAppsScript()" class="text-xs bg-white border border-slate-300 hover:bg-slate-100 text-slate-700 px-2.5 py-1 rounded-lg font-medium flex items-center gap-1">
                                 <i data-lucide="copy" class="w-3.5 h-3.5"></i> Salin Kode
                             </button>
                         </div>
-                        <pre id="apps-script-code" class="bg-slate-900 text-emerald-300 p-3.5 rounded-xl text-[11px] overflow-x-auto leading-relaxed font-mono">function doPost(e) {
+                        <pre id="apps-script-code" class="bg-slate-900 text-emerald-300 p-3.5 rounded-xl text-[11px] overflow-x-auto leading-relaxed font-mono">function doGet(e) {
   return handleRequest(e);
 }
 
-function doGet(e) {
+function doPost(e) {
   return handleRequest(e);
 }
 
@@ -496,15 +496,21 @@ function handleRequest(e) {
     var sheet = SpreadsheetApp.getActiveSpreadsheet().getSheets()[0];
     var data = {};
     
-    if (e &amp;&amp; e.postData &amp;&amp; e.postData.contents) {
-      data = JSON.parse(e.postData.contents);
-    } else if (e &amp;&amp; e.parameter) {
+    if (e &amp;&amp; e.parameter &amp;&amp; Object.keys(e.parameter).length &gt; 0) {
       data = e.parameter;
+    } else if (e &amp;&amp; e.postData &amp;&amp; e.postData.contents) {
+      data = JSON.parse(e.postData.contents);
     }
 
     if (sheet.getLastRow() === 0) {
       sheet.appendRow(["Waktu Input", "Tanggal Laporan", "Nama Anggota", "Skor", "Halaman Tilawah", "Catatan", "Detail Amalan"]);
       sheet.getRange(1, 1, 1, 7).setFontWeight("bold").setBackground("#d1fae5");
+    }
+
+    // Abaikan jika dibuka langsung tanpa parameter agar tidak menambah baris kosong
+    if (!data.memberName &amp;&amp; !data.date) {
+      return ContentService.createTextOutput(JSON.stringify({status: "ready", message: "Webhook Mutabaah Aktif"}))
+        .setMimeType(ContentService.MimeType.JSON);
     }
 
     sheet.appendRow([
@@ -563,7 +569,7 @@ function handleRequest(e) {
         // PENGATURAN UTAMA (TEMPEL URL WEBHOOK GOOGLE SHEETS ANDA DI BAWAH INI)
         // Contoh: 'https://script.google.com/macros/s/AKfycbx.../exec'
         // =========================================================================
-        const DEFAULT_WEBHOOK_URL = ''; 
+        const DEFAULT_WEBHOOK_URL = 'https://script.google.com/macros/s/AKfycbzMPSy4YPUZ6BCE22yB6FxjucZO631n4EaQFMrISnh5OwmJAKokytr9gqby2CZU6KXx/exec'; 
         const DEFAULT_ADMIN_PIN = '1234';
 
         // Daftar Anggota Bawaan (Ubah sesuai nama anggota kelompok Anda jika di-host di GitHub)
@@ -985,17 +991,18 @@ function handleRequest(e) {
 
                 // Kirim otomatis ke Google Sheets jika Webhook URL sudah dikonfigurasi
                 if (appData.webhookUrl) {
-                    sendToGoogleSheets({
+                    await sendToGoogleSheets({
                         date,
                         memberName,
-                        score,
-                        pages,
+                        score: String(score),
+                        pages: String(pages),
                         notes,
                         habitsSummary: completedLabels.join(', ')
                     });
+                    showToast(`Laporan ${memberName} tersimpan & terkirim ke Google Sheets!`);
+                } else {
+                    showToast(`Laporan ${memberName} (${date}) tersimpan! Skor: ${score}`);
                 }
-
-                showToast(`Laporan ${memberName} (${date}) tersimpan! Skor: ${score}`);
             } catch (err) {
                 console.error(err);
                 showToast('Gagal menyimpan laporan.', true);
@@ -1005,22 +1012,41 @@ function handleRequest(e) {
             }
         };
 
-        // Fungsi pengiriman optimal ke Google Apps Script (menggunakan text/plain agar bebas blokir CORS)
+        // Fungsi pengiriman handal ke Google Apps Script menggunakan GET Query Params + fallback Image Beacon
+        // Metode ini menghindari masalah terpotongnya body POST saat redirect 302 oleh server Google
         async function sendToGoogleSheets(payload) {
-            if (!appData.webhookUrl) return;
+            if (!appData.webhookUrl) return false;
             try {
-                await fetch(appData.webhookUrl, {
-                    method: 'POST',
-                    mode: 'no-cors',
-                    headers: {
-                        'Content-Type': 'text/plain;charset=utf-8'
-                    },
-                    body: JSON.stringify(payload)
+                const cleanUrl = appData.webhookUrl.trim();
+                const params = new URLSearchParams({
+                    date: payload.date || '',
+                    memberName: payload.memberName || '',
+                    score: String(payload.score || 0),
+                    pages: String(payload.pages || 0),
+                    notes: payload.notes || '',
+                    habitsSummary: payload.habitsSummary || '',
+                    _t: String(Date.now()) // Mencegah cache browser
                 });
+                
+                const targetUrl = `${cleanUrl}${cleanUrl.includes('?') ? '&' : '?'}${params.toString()}`;
+
+                await fetch(targetUrl, {
+                    method: 'GET',
+                    mode: 'no-cors',
+                    cache: 'no-cache'
+                });
+                return true;
             } catch (err) {
-                console.warn('POST gagal, mencoba jalur cadangan GET:', err);
-                const params = new URLSearchParams(payload).toString();
-                fetch(`${appData.webhookUrl}?${params}`, { mode: 'no-cors' }).catch(() => {});
+                console.warn('Fetch GET gagal, mencoba jalur cadangan Image Beacon:', err);
+                try {
+                    const cleanUrl = appData.webhookUrl.trim();
+                    const params = new URLSearchParams(payload).toString();
+                    const img = new Image();
+                    img.src = `${cleanUrl}?${params}`;
+                    return true;
+                } catch (e2) {
+                    return false;
+                }
             }
         }
 
@@ -1504,25 +1530,34 @@ function handleRequest(e) {
                 showToast('Masukkan dan simpan URL Webhook terlebih dahulu!', true);
                 return;
             }
+            if (!url.includes('script.google.com/macros/s/')) {
+                showToast('Format URL tidak valid. Pastikan URL berasal dari Google Apps Script.', true);
+                return;
+            }
             if (url.endsWith('/dev')) {
                 showToast('URL berakhiran /dev tidak bisa menerima data eksternal. Gunakan URL /exec.', true);
                 return;
             }
 
             appData.webhookUrl = url;
+            saveLocalCache();
             showToast('Mengirim data tes ke Google Sheets...');
 
-            await sendToGoogleSheets({
+            const ok = await sendToGoogleSheets({
                 date: new Date().toISOString().split('T')[0],
                 memberName: 'TES KONEKSI SISTEM',
-                score: 100,
-                pages: 4,
+                score: '100',
+                pages: '4',
                 notes: 'Uji coba koneksi Google Sheets berhasil',
                 habitsSummary: 'Sholat 5 Waktu, Tilawah, Dzikir'
             });
 
             setTimeout(() => {
-                showToast('Data tes terkirim! Silakan cek baris baru di Google Sheets Anda.');
+                if (ok) {
+                    showToast('Data tes terkirim! Cek baris baru di Google Sheets Anda sekarang.');
+                } else {
+                    showToast('Gagal menghubungi Google Sheets. Periksa kembali URL & izin akses "Anyone".', true);
+                }
             }, 800);
         };
 
