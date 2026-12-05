@@ -16,7 +16,7 @@
 
     <!-- Tailwind CSS untuk Desain Responsif & Modern -->
     <script src="https://cdn.tailwindcss.com"></script>
-    <!-- Chart.js untuk Grafik Pemntauan Bulanan -->
+    <!-- Chart.js untuk Grafik Pemantauan Bulanan -->
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <!-- Font Inter & Amiri (untuk sentuhan Islami) -->
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Amiri:wght@700&display=swap" rel="stylesheet">
@@ -188,14 +188,29 @@
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 bg-slate-50 p-4 rounded-xl border border-slate-200/60">
                         <div>
                             <label class="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1.5">Nama Anggota</label>
-                            <select id="input-member" onchange="loadExistingReport()" required class="w-full bg-white border border-slate-300 rounded-xl px-3.5 py-2.5 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500">
+                            <select id="input-member" onchange="onMemberSelectChange()" required class="w-full bg-white border border-slate-300 rounded-xl px-3.5 py-2.5 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500">
                                 <!-- Diisi oleh JS -->
                             </select>
                         </div>
                         <div>
-                            <label class="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1.5">Tanggal Laporan</label>
+                            <div class="flex justify-between items-center mb-1.5">
+                                <label class="block text-xs font-semibold uppercase tracking-wider text-slate-500">Tanggal Laporan</label>
+                                <div class="flex gap-1.5">
+                                    <button type="button" onclick="setDateOffset(-1)" class="text-[11px] font-semibold text-emerald-700 bg-emerald-100/80 hover:bg-emerald-200/70 px-2 py-0.5 rounded-md transition-colors">
+                                        Kemarin
+                                    </button>
+                                    <button type="button" onclick="setDateOffset(0)" class="text-[11px] font-semibold text-slate-600 bg-slate-200/70 hover:bg-slate-300/70 px-2 py-0.5 rounded-md transition-colors">
+                                        Hari Ini
+                                    </button>
+                                </div>
+                            </div>
                             <input type="date" id="input-date" onchange="loadExistingReport()" required class="w-full bg-white border border-slate-300 rounded-xl px-3.5 py-2.5 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500">
                         </div>
+                    </div>
+
+                    <!-- Banner Status Data Tersimpan untuk Tanggal Terpilih -->
+                    <div id="report-status-banner" class="hidden rounded-xl px-4 py-3 text-xs font-medium flex items-center justify-between gap-2 border">
+                        <!-- Diisi otomatis oleh JS -->
                     </div>
 
                     <!-- Daftar Checklist Amalan -->
@@ -231,7 +246,7 @@
                     <div class="pt-2 flex justify-end">
                         <button type="submit" id="btn-save-report" class="w-full sm:w-auto bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800 text-white font-semibold px-6 py-3 rounded-xl shadow-md shadow-emerald-600/20 transition-all flex items-center justify-center gap-2">
                             <i data-lucide="cloud-upload" class="w-5 h-5"></i>
-                            <span>Simpan Laporan Online</span>
+                            <span id="btn-save-label">Simpan Laporan Online</span>
                         </button>
                     </div>
                 </form>
@@ -558,8 +573,8 @@ function handleRequest(e) {
             { id: 'tilawah', label: 'Tilawah Al-Qur\'an Harian', points: 20, icon: 'book-open' },
             { id: 'tahajud', label: 'Qiyamullail / Sholat Tahajud', points: 15, icon: 'moon' },
             { id: 'dhuha', label: 'Sholat Sunnah Dhuha', points: 10, icon: 'sunrise' },
-            { id: 'dzikir', label: 'Membaca Buku (Min 1 Halaman)', points: 10, icon: 'book-pile' },
-            { id: 'rawatib', label: 'Puasa Sunnah ', points: 10, icon: 'no-food/no-drink' },
+            { id: 'dzikir', label: 'Membaca Buku (Min 1 Halaman)', points: 10, icon: 'book-close' },
+            { id: 'rawatib', label: 'Puasa Sunnah ', points: 10, icon: 'no-food' },
             { id: 'istighfar', label: 'Istighfar & Shalawat (Min. 100x)', points: 5, icon: 'repeat' }
         ];
 
@@ -568,7 +583,7 @@ function handleRequest(e) {
         // PENGATURAN UTAMA (TEMPEL URL WEBHOOK GOOGLE SHEETS ANDA DI BAWAH INI)
         // Contoh: 'https://script.google.com/macros/s/AKfycbx.../exec'
         // =========================================================================
-        const DEFAULT_WEBHOOK_URL = 'https://script.google.com/macros/s/AKfycbxNIR5gzDWfvhj0PNRN4mej8rTnupnf50HJZa64f6YygMID4a4gujkvmaUCh7MvctTG/exec'; 
+        const DEFAULT_WEBHOOK_URL = 'https://script.google.com/macros/s/AKfycbzMPSy4YPUZ6BCE22yB6FxjucZO631n4EaQFMrISnh5OwmJAKokytr9gqby2CZU6KXx/exec'; 
         const DEFAULT_ADMIN_PIN = '1234';
 
         // Daftar Anggota Bawaan (Ubah sesuai nama anggota kelompok Anda jika di-host di GitHub)
@@ -596,7 +611,8 @@ function handleRequest(e) {
             members: [],
             reports: [],
             webhookUrl: DEFAULT_WEBHOOK_URL,
-            adminPin: DEFAULT_ADMIN_PIN
+            adminPin: DEFAULT_ADMIN_PIN,
+            lastSelectedMemberId: ''
         };
 
         let isAdmin = false;
@@ -606,32 +622,66 @@ function handleRequest(e) {
         let comparisonChartInstance = null;
         let habitChartInstance = null;
 
-        // Helper penyimpanan lokal (untuk mode mandiri / GitHub Pages)
+        // Format tanggal lokal YYYY-MM-DD (menghindari pergeseran zona waktu UTC)
+        function getLocalDateString(dateObj = new Date()) {
+            const y = dateObj.getFullYear();
+            const m = String(dateObj.getMonth() + 1).padStart(2, '0');
+            const d = String(dateObj.getDate()).padStart(2, '0');
+            return `${y}-${m}-${d}`;
+        }
+
+        // Helper penyimpanan lokal permanen (selalu aktif sebagai cadangan maupun mode mandiri)
+        const STORAGE_KEY = 'mutabaah_upa_persistent_v2';
+        const LEGACY_STORAGE_KEY = 'mutabaah_upa_cache_v1';
+
         function saveLocalCache() {
-            if (!firebaseConfig) {
-                try {
-                    localStorage.setItem('mutabaah_upa_cache_v1', JSON.stringify(appData));
-                } catch (e) { /* abaikan jika diblokir */ }
+            try {
+                const payload = {
+                    initialized: true,
+                    members: appData.members,
+                    reports: appData.reports,
+                    webhookUrl: appData.webhookUrl,
+                    adminPin: appData.adminPin,
+                    lastSelectedMemberId: appData.lastSelectedMemberId
+                };
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
+            } catch (e) {
+                console.warn('Gagal menyimpan ke localStorage:', e);
             }
         }
 
         function loadLocalCache() {
             try {
-                const raw = localStorage.getItem('mutabaah_upa_cache_v1');
+                const raw = localStorage.getItem(STORAGE_KEY) || localStorage.getItem(LEGACY_STORAGE_KEY);
                 if (raw) {
                     const parsed = JSON.parse(raw);
-                    if (Array.isArray(parsed.members) && parsed.members.length > 0) appData.members = parsed.members;
-                    if (Array.isArray(parsed.reports)) appData.reports = parsed.reports;
-                    if (parsed.adminPin) appData.adminPin = parsed.adminPin;
+                    if (Array.isArray(parsed.members) && parsed.members.length > 0) {
+                        appData.members = parsed.members;
+                    }
+                    if (Array.isArray(parsed.reports)) {
+                        appData.reports = parsed.reports;
+                    }
+                    if (parsed.adminPin) {
+                        appData.adminPin = parsed.adminPin;
+                    }
+                    if (parsed.lastSelectedMemberId) {
+                        appData.lastSelectedMemberId = parsed.lastSelectedMemberId;
+                    }
                     // Prioritaskan DEFAULT_WEBHOOK_URL jika sudah ditanam di kode
                     if (DEFAULT_WEBHOOK_URL) {
                         appData.webhookUrl = DEFAULT_WEBHOOK_URL;
                     } else if (parsed.webhookUrl) {
                         appData.webhookUrl = parsed.webhookUrl;
                     }
-                    return true;
+                    // Migrasi otomatis ke key v2 jika sebelumnya dari key lama
+                    if (!localStorage.getItem(STORAGE_KEY)) {
+                        saveLocalCache();
+                    }
+                    return parsed.initialized === true || (Array.isArray(parsed.members) && parsed.members.length > 0);
                 }
-            } catch (e) { /* abaikan */ }
+            } catch (e) {
+                console.warn('Gagal membaca localStorage:', e);
+            }
             return false;
         }
 
@@ -639,11 +689,14 @@ function handleRequest(e) {
         window.addEventListener('DOMContentLoaded', async () => {
             lucide.createIcons();
             
-            const today = new Date().toISOString().split('T')[0];
+            const today = getLocalDateString(new Date());
             document.getElementById('input-date').value = today;
             document.getElementById('filter-month').value = today.substring(0, 7);
 
-            // Isi kolom URL Webhook jika sudah dikonfigurasi di DEFAULT_WEBHOOK_URL
+            // Muat cache lokal terlebih dahulu agar data tidak pernah hilang saat dibuka hari berikutnya
+            const hasSavedStorage = loadLocalCache();
+
+            // Isi kolom URL Webhook jika sudah dikonfigurasi
             const webhookInput = document.getElementById('sheets-webhook-url');
             if (webhookInput && appData.webhookUrl) {
                 webhookInput.value = appData.webhookUrl;
@@ -656,6 +709,13 @@ function handleRequest(e) {
                 auth = getAuth(app);
                 db = getFirestore(app);
 
+                // Tampilkan data cache lokal seketika sambil menunggu koneksi cloud
+                if (hasSavedStorage && appData.members.length > 0) {
+                    populateMemberDropdowns();
+                    loadExistingReport();
+                    renderMemberTable();
+                }
+
                 // Autentikasi wajib sebelum membaca/menulis data
                 try {
                     if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
@@ -665,7 +725,7 @@ function handleRequest(e) {
                     }
                 } catch (err) {
                     console.error("Auth error:", err);
-                    showToast("Gagal terhubung ke layanan online.", true);
+                    showToast("Menggunakan penyimpanan lokal perangkat (offline).", true);
                 }
 
                 onAuthStateChanged(auth, (user) => {
@@ -676,32 +736,33 @@ function handleRequest(e) {
                     }
                 });
             } else {
-                // Mode mandiri (saat di-host di GitHub Pages)
+                // Mode mandiri (saat di-host di GitHub Pages / Website Sendiri)
                 const badge = document.getElementById('online-badge');
                 if (badge) {
                     if (appData.webhookUrl) {
                         badge.innerHTML = '<span class="w-1.5 h-1.5 rounded-full bg-emerald-950 animate-pulse"></span> Terhubung Google Sheets';
                         badge.className = 'text-xs bg-emerald-400 text-emerald-950 px-2 py-0.5 rounded-full font-semibold flex items-center gap-1';
                     } else {
-                        badge.innerHTML = '<span class="w-1.5 h-1.5 rounded-full bg-amber-950"></span> Siap Hubung Sheets';
-                        badge.className = 'text-xs bg-amber-300 text-amber-950 px-2 py-0.5 rounded-full font-semibold flex items-center gap-1';
+                        badge.innerHTML = '<span class="w-1.5 h-1.5 rounded-full bg-emerald-950"></span> Tersimpan di Perangkat';
+                        badge.className = 'text-xs bg-emerald-300 text-emerald-950 px-2 py-0.5 rounded-full font-semibold flex items-center gap-1';
                     }
                 }
                 document.getElementById('user-session-id').textContent = appData.webhookUrl 
-                    ? 'Sinkronisasi Google Sheets Aktif' 
-                    : 'Tempel URL Google Apps Script di tab Google Sheets';
-                
-                const hasCache = loadLocalCache();
-                if (webhookInput && appData.webhookUrl) {
-                    webhookInput.value = appData.webhookUrl;
-                }
+                    ? 'Sinkronisasi Google Sheets & Penyimpanan Perangkat Aktif' 
+                    : 'Data tersimpan permanen di browser perangkat ini';
 
-                if (hasCache && appData.members.length > 0) {
+                if (hasSavedStorage && appData.members.length > 0) {
+                    // Jangan pernah menimpa laporan yang sudah tersimpan (meskipun kosong setelah reset)
                     populateMemberDropdowns();
                     loadExistingReport();
                     renderMemberTable();
                 } else {
-                    seedInitialData(true);
+                    // Hanya dijalankan sekali pada penggunaan pertama kali
+                    appData.members = [...DEFAULT_MEMBERS];
+                    saveLocalCache();
+                    populateMemberDropdowns();
+                    loadExistingReport();
+                    renderMemberTable();
                 }
             }
         });
@@ -710,31 +771,42 @@ function handleRequest(e) {
         function setupRealtimeListeners() {
             if (!currentUser || !db) return;
 
-            // Listener Koleksi Anggota (Public agar seluruh anggota kelompok melihat daftar yang sama)
+            // Listener Koleksi Anggota
             const membersCol = collection(db, 'artifacts', appId, 'public', 'data', 'mutabaah_members');
             onSnapshot(membersCol, (snapshot) => {
-                appData.members = snapshot.docs.map(d => ({ id: d.id, ...d.data() }));
-                appData.members.sort((a, b) => (a.name || '').localeCompare(b.name || ''));
-                
-                // Jika belum ada anggota sama sekali, buat data awal otomatis
-                if (appData.members.length === 0) {
-                    seedInitialData(true);
-                } else {
+                const cloudMembers = snapshot.docs.map(d => ({ id: d.id, ...d.data() }));
+                if (cloudMembers.length > 0) {
+                    appData.members = cloudMembers.sort((a, b) => (a.name || '').localeCompare(b.name || ''));
+                    saveLocalCache();
                     populateMemberDropdowns();
                     loadExistingReport();
                     renderMemberTable();
                     if (!document.getElementById('view-dashboard').classList.contains('hidden')) {
                         renderDashboard();
                     }
+                } else if (appData.members.length === 0) {
+                    // Jika di cloud dan lokal sama-sama belum ada anggota, muat daftar anggota bawaan tanpa menimpa laporan
+                    appData.members = [...DEFAULT_MEMBERS];
+                    saveLocalCache();
+                    populateMemberDropdowns();
+                    renderMemberTable();
                 }
             }, (error) => {
                 console.error("Error listening members:", error);
             });
 
-            // Listener Koleksi Laporan Harian
+            // Listener Koleksi Laporan Harian (Gabungkan dengan aman tanpa menghapus data yang belum tersinkron)
             const reportsCol = collection(db, 'artifacts', appId, 'public', 'data', 'mutabaah_reports');
             onSnapshot(reportsCol, (snapshot) => {
-                appData.reports = snapshot.docs.map(d => ({ id: d.id, ...d.data() }));
+                const cloudReports = snapshot.docs.map(d => ({ id: d.id, ...d.data() }));
+                if (cloudReports.length > 0) {
+                    // Merge berdasarkan id laporan terbaru
+                    const reportMap = new Map();
+                    appData.reports.forEach(r => reportMap.set(r.id, r));
+                    cloudReports.forEach(r => reportMap.set(r.id, r));
+                    appData.reports = Array.from(reportMap.values());
+                    saveLocalCache();
+                }
                 loadExistingReport();
                 renderMemberTable();
                 if (!document.getElementById('view-dashboard').classList.contains('hidden')) {
@@ -757,13 +829,14 @@ function handleRequest(e) {
                     if (data.adminPin) {
                         appData.adminPin = data.adminPin;
                     }
+                    saveLocalCache();
                 }
             }, (error) => {
                 console.error("Error listening settings:", error);
             });
         }
 
-        // Mengisi Data Contoh Awal jika database masih kosong
+        // Mengisi Data Contoh Awal (Hanya jika diminta manual oleh Admin)
         window.seedInitialData = async function(isAuto = false) {
             if (!isAuto && !isAdmin) {
                 showToast('Hanya Admin yang dapat mengisi data contoh.', true);
@@ -829,12 +902,10 @@ function handleRequest(e) {
                 }
             }
 
-            if (!currentUser || !db) {
-                saveLocalCache();
-                loadExistingReport();
-                renderMemberTable();
-                if (!document.getElementById('view-dashboard').classList.contains('hidden')) renderDashboard();
-            }
+            saveLocalCache();
+            loadExistingReport();
+            renderMemberTable();
+            if (!document.getElementById('view-dashboard').classList.contains('hidden')) renderDashboard();
 
             if (!isAuto) showToast('Data contoh berhasil ditambahkan!');
         };
@@ -907,7 +978,7 @@ function handleRequest(e) {
         function populateMemberDropdowns() {
             const inputSelect = document.getElementById('input-member');
             const filterSelect = document.getElementById('filter-member');
-            const currentInputVal = inputSelect.value;
+            const currentInputVal = inputSelect.value || appData.lastSelectedMemberId;
             const currentFilterVal = filterSelect.value;
             
             const optionsHtml = appData.members.map(m => `<option value="${m.id}">${m.name}</option>`).join('');
@@ -922,6 +993,20 @@ function handleRequest(e) {
             }
         }
 
+        window.onMemberSelectChange = function() {
+            const memberId = document.getElementById('input-member').value;
+            appData.lastSelectedMemberId = memberId;
+            saveLocalCache();
+            loadExistingReport();
+        };
+
+        window.setDateOffset = function(offsetDays) {
+            const d = new Date();
+            d.setDate(d.getDate() + offsetDays);
+            document.getElementById('input-date').value = getLocalDateString(d);
+            loadExistingReport();
+        };
+
         window.calculateLiveScore = function() {
             let total = 0;
             HABITS.forEach(h => {
@@ -934,8 +1019,21 @@ function handleRequest(e) {
 
         window.loadExistingReport = function() {
             const memberId = document.getElementById('input-member').value;
-            const date = document.getElementById('input-date').value;
+            const dateInput = document.getElementById('input-date');
+            const todayStr = getLocalDateString(new Date());
+            if (!dateInput.value) {
+                dateInput.value = todayStr;
+            }
+            const date = dateInput.value;
             const existing = appData.reports.find(r => r.memberId === memberId && r.date === date);
+
+            // Perbarui label tombol simpan agar jelas tanggal mana yang sedang disimpan
+            const saveLabel = document.getElementById('btn-save-label');
+            if (saveLabel) {
+                saveLabel.textContent = date === todayStr 
+                    ? `Simpan Laporan Hari Ini (${date})` 
+                    : `Simpan Laporan Tanggal ${date}`;
+            }
 
             HABITS.forEach(h => {
                 const cb = document.getElementById(`chk_${h.id}`);
@@ -945,6 +1043,50 @@ function handleRequest(e) {
             document.getElementById('input-tilawah-pages').value = existing ? (existing.pages || 0) : 0;
             document.getElementById('input-notes').value = existing ? (existing.notes || '') : '';
             calculateLiveScore();
+
+            // Tampilkan informasi status laporan anggota ini agar terlihat jelas data sesuai tanggal terpilih
+            const banner = document.getElementById('report-status-banner');
+            if (banner) {
+                const memberReports = appData.reports
+                    .filter(r => r.memberId === memberId)
+                    .sort((a, b) => b.date.localeCompare(a.date));
+
+                const isBackdate = date < todayStr;
+                const dateBadge = isBackdate ? ` <span class="bg-blue-100 text-blue-800 px-1.5 py-0.5 rounded font-bold">Susulan / Kemarin</span>` : '';
+
+                if (existing) {
+                    banner.className = 'rounded-xl px-4 py-2.5 text-xs font-medium flex items-center justify-between gap-2 border bg-emerald-50/80 border-emerald-200 text-emerald-800';
+                    banner.innerHTML = `
+                        <span class="flex items-center gap-1.5 flex-wrap">
+                            <i data-lucide="check-circle-2" class="w-4 h-4 text-emerald-600 shrink-0"></i>
+                            <span>Data untuk tanggal terpilih <strong>${date}</strong>${dateBadge} sudah tersimpan (Skor: <strong>${existing.score}</strong>).</span>
+                        </span>
+                    `;
+                } else if (memberReports.length > 0) {
+                    const lastRep = memberReports[0];
+                    banner.className = 'rounded-xl px-4 py-2.5 text-xs font-medium flex flex-wrap items-center justify-between gap-2 border bg-amber-50/80 border-amber-200 text-amber-900';
+                    banner.innerHTML = `
+                        <span class="flex items-center gap-1.5 flex-wrap">
+                            <i data-lucide="history" class="w-4 h-4 text-amber-600 shrink-0"></i>
+                            <span>Mengisi untuk tanggal <strong>${date}</strong>${dateBadge}. Laporan terakhir Anda tersimpan pada <strong>${lastRep.date}</strong> (Skor: ${lastRep.score}).</span>
+                        </span>
+                        <button type="button" onclick="document.getElementById('input-date').value='${lastRep.date}'; loadExistingReport();" class="underline font-bold text-amber-950 hover:text-emerald-800">
+                            Buka ${lastRep.date}
+                        </button>
+                    `;
+                } else if (isBackdate) {
+                    banner.className = 'rounded-xl px-4 py-2.5 text-xs font-medium flex items-center justify-between gap-2 border bg-blue-50/80 border-blue-200 text-blue-900';
+                    banner.innerHTML = `
+                        <span class="flex items-center gap-1.5">
+                            <i data-lucide="calendar" class="w-4 h-4 text-blue-600 shrink-0"></i>
+                            <span>Anda sedang menginput laporan susulan untuk tanggal <strong>${date}</strong>. Data akan tercatat pada tanggal tersebut.</span>
+                        </span>
+                    `;
+                } else {
+                    banner.className = 'hidden';
+                }
+                lucide.createIcons();
+            }
         };
 
         window.saveReport = async function(e) {
@@ -956,7 +1098,12 @@ function handleRequest(e) {
 
             try {
                 const memberId = document.getElementById('input-member').value;
-                const date = document.getElementById('input-date').value;
+                const selectedDate = document.getElementById('input-date').value;
+                if (!memberId || !selectedDate) {
+                    showToast('Pilih nama anggota dan tanggal laporan terlebih dahulu.', true);
+                    return;
+                }
+
                 const pages = parseInt(document.getElementById('input-tilawah-pages').value) || 0;
                 const notes = document.getElementById('input-notes').value.trim();
 
@@ -972,14 +1119,35 @@ function handleRequest(e) {
                     }
                 });
 
-                const reportId = `${memberId}_${date}`;
-                const newRecord = { id: reportId, memberId, date, habits: habitsObj, pages, notes, score, updatedAt: new Date().toISOString() };
+                // Kunci penyimpanan menggunakan tanggal yang dipilih user (bukan tanggal sistem hari ini)
+                const reportId = `${memberId}_${selectedDate}`;
+                const newRecord = { 
+                    id: reportId, 
+                    memberId, 
+                    date: selectedDate, 
+                    habits: habitsObj, 
+                    pages, 
+                    notes, 
+                    score, 
+                    updatedAt: new Date().toISOString() 
+                };
 
-                // Perbarui state lokal langsung agar responsif
-                const idx = appData.reports.findIndex(r => r.id === reportId);
+                // Perbarui state lokal langsung & simpan permanen di browser sesuai tanggal pilihan
+                appData.lastSelectedMemberId = memberId;
+                const idx = appData.reports.findIndex(r => r.id === reportId || (r.memberId === memberId && r.date === selectedDate));
                 if (idx >= 0) appData.reports[idx] = newRecord;
                 else appData.reports.push(newRecord);
                 saveLocalCache();
+
+                // Pastikan filter bulan di dashboard ikut menyesuaikan bulan dari tanggal yang baru disimpan
+                const reportMonth = selectedDate.substring(0, 7);
+                const filterMonthEl = document.getElementById('filter-month');
+                if (filterMonthEl && reportMonth) {
+                    filterMonthEl.value = reportMonth;
+                }
+
+                loadExistingReport();
+                renderMemberTable();
 
                 // Simpan ke Cloud jika terhubung
                 if (currentUser && db) {
@@ -988,19 +1156,19 @@ function handleRequest(e) {
 
                 const memberName = appData.members.find(m => m.id === memberId)?.name || 'Anggota';
 
-                // Kirim otomatis ke Google Sheets jika Webhook URL sudah dikonfigurasi
+                // Kirim otomatis ke Google Sheets dengan tanggal yang dipilih user
                 if (appData.webhookUrl) {
                     await sendToGoogleSheets({
-                        date,
+                        date: selectedDate,
                         memberName,
                         score: String(score),
                         pages: String(pages),
                         notes,
                         habitsSummary: completedLabels.join(', ')
                     });
-                    showToast(`Laporan ${memberName} tersimpan & terkirim ke Google Sheets!`);
+                    showToast(`Laporan ${memberName} tgl ${selectedDate} tersimpan & terkirim ke Google Sheets!`);
                 } else {
-                    showToast(`Laporan ${memberName} (${date}) tersimpan! Skor: ${score}`);
+                    showToast(`Laporan ${memberName} tgl ${selectedDate} berhasil disimpan! Skor: ${score}`);
                 }
             } catch (err) {
                 console.error(err);
@@ -1012,7 +1180,6 @@ function handleRequest(e) {
         };
 
         // Fungsi pengiriman handal ke Google Apps Script menggunakan GET Query Params + fallback Image Beacon
-        // Metode ini menghindari masalah terpotongnya body POST saat redirect 302 oleh server Google
         async function sendToGoogleSheets(payload) {
             if (!appData.webhookUrl) return false;
             try {
@@ -1024,7 +1191,7 @@ function handleRequest(e) {
                     pages: String(payload.pages || 0),
                     notes: payload.notes || '',
                     habitsSummary: payload.habitsSummary || '',
-                    _t: String(Date.now()) // Mencegah cache browser
+                    _t: String(Date.now())
                 });
                 
                 const targetUrl = `${cleanUrl}${cleanUrl.includes('?') ? '&' : '?'}${params.toString()}`;
@@ -1543,12 +1710,12 @@ function handleRequest(e) {
             showToast('Mengirim data tes ke Google Sheets...');
 
             const ok = await sendToGoogleSheets({
-                date: new Date().toISOString().split('T')[0],
+                date: getLocalDateString(new Date()),
                 memberName: 'TES KONEKSI SISTEM',
                 score: '100',
                 pages: '4',
                 notes: 'Uji coba koneksi Google Sheets berhasil',
-                habitsSummary: 'Sholat 5 Waktu, Tilawah, Dzikir'
+                habitsSummary: 'Sholat 5 Waktu, Tilawah, Istighfar'
             });
 
             setTimeout(() => {
